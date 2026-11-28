@@ -8,6 +8,11 @@ type SfxName =
   | "clear"
   | "extract"
   | "whistle"
+  | "whistle_near"
+  | "pickup"
+  | "door"
+  | "shoot"
+  | "dash"
   | "dead";
 
 let audioCtx: AudioContext | null = null;
@@ -66,8 +71,32 @@ export function playSfx(name: SfxName, enabled: boolean, volume = 1): void {
   try {
     switch (name) {
       case "whistle":
-        tone(1270, 0.24, "sine", 0.04);
-        tone(1640, 0.27, "sine", 0.035, 0.23);
+        // Silbido lejano (suave y agudo -> ¡está cerca!)
+        tone(1280, 0.28, "sine", 0.032);
+        tone(1720, 0.34, "sine", 0.028, 0.24);
+        break;
+      case "whistle_near":
+        // Silbido fuerte/grave (suena cerca -> ataca a distancia)
+        tone(680, 0.22, "triangle", 0.065);
+        tone(940, 0.28, "triangle", 0.06, 0.2);
+        break;
+      case "shoot":
+        tone(520, 0.045, "triangle", 0.025);
+        tone(340, 0.04, "sine", 0.018, 0.02);
+        break;
+      case "dash":
+        tone(220, 0.07, "sine", 0.035);
+        tone(420, 0.07, "triangle", 0.028, 0.03);
+        break;
+      case "pickup":
+        tone(523, 0.08, "triangle", 0.055);
+        tone(659, 0.08, "triangle", 0.055, 0.07);
+        tone(784, 0.09, "triangle", 0.055, 0.14);
+        tone(1046, 0.22, "triangle", 0.065, 0.22);
+        break;
+      case "door":
+        tone(110, 0.14, "sawtooth", 0.055);
+        tone(165, 0.16, "triangle", 0.05, 0.09);
         break;
       case "move":
         tone(320, 0.05, "triangle", 0.035);
