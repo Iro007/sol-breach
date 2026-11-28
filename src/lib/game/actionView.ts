@@ -927,21 +927,21 @@ export function paint(
     ctx.restore();
   }
 
-  // Banner Toast
+  // Banner Toast (bottom-center inside floor so it never covers North doors or Boss HP bar)
   if (run.bannerT > 0 && run.banner) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, run.bannerT * 1.8);
-    ctx.fillStyle = "rgba(6, 10, 20, 0.88)";
+    ctx.fillStyle = "rgba(6, 10, 20, 0.9)";
     ctx.strokeStyle = reg.accent;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.roundRect(WIDTH / 2 - 210, FLOOR_TOP + 10, 420, 30, 999);
+    ctx.roundRect(WIDTH / 2 - 210, FLOOR_BOTTOM - 46, 420, 30, 999);
     ctx.fill();
     ctx.stroke();
     ctx.textAlign = "center";
     ctx.fillStyle = "#f8fafc";
     ctx.font = "bold 12px system-ui, sans-serif";
-    ctx.fillText(run.banner, WIDTH / 2, FLOOR_TOP + 29);
+    ctx.fillText(run.banner, WIDTH / 2, FLOOR_BOTTOM - 27);
     ctx.restore();
   }
 }

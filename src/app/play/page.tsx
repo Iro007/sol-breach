@@ -419,6 +419,12 @@ export default function PlayPage() {
       {/* Top Bar: Identity, Quick Controls & Solana Devnet Entry */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/75 px-4 py-3">
         <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href="/"
+            className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs font-semibold text-slate-300 transition hover:border-cyan-500/50 hover:text-white"
+          >
+            ← Arena
+          </Link>
           <div>
             <div className="flex items-center gap-2">
               <span className="rounded bg-amber-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
@@ -435,6 +441,20 @@ export default function PlayPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {connected && publicKey ? (
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 font-mono text-[11px] text-emerald-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              {publicKey.slice(0, 4)}...{publicKey.slice(-4)}
+            </span>
+          ) : (
+            <button
+              onClick={connect}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-purple-500/40 bg-purple-500/15 px-2.5 py-1.5 text-xs font-semibold text-purple-200 hover:bg-purple-500/25"
+            >
+              <Wallet className="h-3.5 w-3.5" />
+              Billetera
+            </button>
+          )}
           {/* Audio controls */}
           <button
             onClick={() => setSoundOn((v) => !v)}
