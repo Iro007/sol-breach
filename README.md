@@ -14,7 +14,9 @@
 ## Solana Program (Devnet)
 - **Source:** [`programs/sol_breach/src/lib.rs`](programs/sol_breach/src/lib.rs)
 - **IDL:** [`idl/sol_breach.json`](idl/sol_breach.json)
-- **Program ID (Devnet):** `Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS` *(replace with your deployed address in `.env.local` & Vercel env vars after deploying via Solana Playground)*
+- **Program ID (Devnet):** `D8SxqMCjXCdeQ7qZNqPZjeQNLk1XQEKSi7j1DDEJHS1A` ([Explorer](https://explorer.solana.com/address/D8SxqMCjXCdeQ7qZNqPZjeQNLk1XQEKSi7j1DDEJHS1A?cluster=devnet))
+- **Deploy TX:** `3pTrU4z46LDmQXf7rN2sh8BDDtu53ipdxMPf2TRqqEWzRrEUq8cXAUHmxDizxjdt96FF3psuQwoA5Ri6qMtVN8vg` ([Explorer](https://explorer.solana.com/tx/3pTrU4z46LDmQXf7rN2sh8BDDtu53ipdxMPf2TRqqEWzRrEUq8cXAUHmxDizxjdt96FF3psuQwoA5Ri6qMtVN8vg?cluster=devnet))
+- **Initialize Arena TX (`arenaConfig`: `B4NnzZMLbn6gwbxmVAkwgp8BXwyawRwVyne3NANuUdC1`):** `63csgr36bV9s9Pj35G2U4SPUT2hx86fVXwPw4ZASxTiyk9LumVCWPvM35W1CnGiCn2ToxzThA3117pETEaUqsiNR` ([Explorer](https://explorer.solana.com/tx/63csgr36bV9s9Pj35G2U4SPUT2hx86fVXwPw4ZASxTiyk9LumVCWPvM35W1CnGiCn2ToxzThA3117pETEaUqsiNR?cluster=devnet))
 
 ---
 

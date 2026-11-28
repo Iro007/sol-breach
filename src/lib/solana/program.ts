@@ -7,7 +7,7 @@ import {
 import type { MoveLogEntry, RunStatus } from "@/lib/game/types";
 
 export const DEFAULT_PROGRAM_ID =
-  "Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS";
+  "D8SxqMCjXCdeQ7qZNqPZjeQNLk1XQEKSi7j1DDEJHS1A";
 
 export const SOLANA_RPC_URL =
   process.env.NEXT_PUBLIC_SOLANA_RPC_URL || "https://api.devnet.solana.com";
@@ -18,8 +18,8 @@ export function getProgramId(): PublicKey {
 }
 
 export function isCustomProgramConfigured(): boolean {
-  const id = process.env.NEXT_PUBLIC_SOLANA_PROGRAM_ID;
-  return Boolean(id && id !== DEFAULT_PROGRAM_ID);
+  const id = getProgramId().toBase58();
+  return id !== "Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS";
 }
 
 export function getExplorerTxUrl(signature: string): string {
