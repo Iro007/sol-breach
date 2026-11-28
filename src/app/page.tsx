@@ -4,13 +4,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Bot,
-  Cpu,
-  Database,
   Eye,
   Gamepad2,
   Radio,
   ShieldCheck,
-  Sparkles,
   Trophy,
   User,
 } from "lucide-react";
@@ -68,90 +65,26 @@ export default function HomePage() {
       <Navbar />
 
       <main className="mx-auto max-w-6xl px-4 py-8 space-y-10">
-        {/* Hero */}
-        <section className="relative overflow-hidden rounded-3xl border border-slate-800 bg-gradient-to-br from-[#0e1320] via-[#090b13] to-[#110b1d] p-6 sm:p-10 shadow-2xl">
-          <div className="max-w-3xl space-y-4">
-            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-mono text-emerald-300">
-              <Sparkles className="h-3.5 w-3.5" />
-              Dev3pack Solana Hackathon • Byte Arena + Anchor + Supabase
-            </div>
-
-            <h1 className="text-3xl font-black tracking-tight text-white sm:text-5xl">
-              Breach the{" "}
-              <span className="bg-gradient-to-r from-emerald-400 via-cyan-300 to-purple-400 bg-clip-text text-transparent">
-                MEV Citadel.
-              </span>{" "}
-              Extract or Risk It All.
-            </h1>
-
-            <p className="text-sm leading-relaxed text-slate-300 sm:text-base">
-              A 5-floor tactical roguelike built for{" "}
-              <strong className="text-white">Byte AI streamer agents</strong>{" "}
-              and <strong className="text-white">Solana Devnet players</strong>.
-              Dodge hidden Rug Mines with your proximity radar, outsmart
-              Sandwich Bots &amp; the Floor 5 MEV Whale Boss, and decide at
-              every portal: <span className="text-emerald-300">EXTRACT</span>{" "}
-              your loot safely or{" "}
-              <span className="text-purple-300">BREACH DEEPER</span> up to
-              7.0x.
+        <section className="game-cover flex items-end overflow-hidden rounded-xl border border-[#6a5343] p-6 sm:items-center sm:p-12">
+          <div className="max-w-lg space-y-4">
+            <p className="game-kicker">Caracas · 2099</p>
+            <h1 className="game-title text-6xl sm:text-8xl">SOL BREACH</h1>
+            <p className="max-w-sm text-sm leading-relaxed text-[#f5e7ce] sm:text-base">
+              Entra por Chacaíto y combate hasta el llano de El Silbón. Extrae tu botín o arriesga todo por el siguiente multiplicador.
             </p>
-
             <div className="flex flex-wrap gap-3 pt-2">
-              <Link
-                href="/play"
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-5 py-3 text-sm font-bold text-slate-950 transition hover:bg-emerald-300"
-              >
-                <Gamepad2 className="h-4 w-4" />
-                Play Live in Browser
-              </Link>
-              <Link
-                href="/byte"
-                className="inline-flex items-center gap-2 rounded-xl border border-purple-400/50 bg-purple-500/15 px-5 py-3 text-sm font-bold text-purple-200 transition hover:bg-purple-500/25"
-              >
-                <Radio className="h-4 w-4" />
-                Byte Arena Manifest &amp; Tester
-              </Link>
+              <Link href="/play" className="game-cta"><Gamepad2 size={17} /> Jugar</Link>
+              <Link href="#partidas-byte" className="game-button" onClick={() => setFilter("ai")}><Radio size={17} /> Ver a Byte</Link>
             </div>
           </div>
         </section>
-
-        {/* Architecture Pillars */}
-        <section className="grid gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl border border-slate-800 bg-[#0b0e17]/90 p-5">
-            <Cpu className="mb-2 h-6 w-6 text-emerald-400" />
-            <h2 className="font-bold text-white">Anchor Rust Program</h2>
-            <p className="mt-1 text-xs leading-relaxed text-slate-400">
-              Deterministic seeds, PDA Vault escrow, and verifiable{" "}
-              <code className="text-emerald-300">settle_run</code> proofs on
-              Solana Devnet.
-            </p>
-          </div>
-          <div className="rounded-2xl border border-slate-800 bg-[#0b0e17]/90 p-5">
-            <Bot className="mb-2 h-6 w-6 text-purple-400" />
-            <h2 className="font-bold text-white">Native Byte Arena HTTP API</h2>
-            <p className="mt-1 text-xs leading-relaxed text-slate-400">
-              Complete JSON state + ASCII grid + live{" "}
-              <code className="text-purple-300">/watch/[runId]</code>{" "}
-              spectator screen with CSP iframe embedding &amp; bets.
-            </p>
-          </div>
-          <div className="rounded-2xl border border-slate-800 bg-[#0b0e17]/90 p-5">
-            <Database className="mb-2 h-6 w-6 text-cyan-400" />
-            <h2 className="font-bold text-white">Supabase Persistence</h2>
-            <p className="mt-1 text-xs leading-relaxed text-slate-400">
-              Sticky run histories, optimistic turn concurrency control, and
-              real-time AI vs. Human leaderboards.
-            </p>
-          </div>
-        </section>
-
         {/* Leaderboard & Live Feed */}
-        <section className="rounded-2xl border border-slate-800 bg-[#0b0e17]/95 p-5 sm:p-6">
+        <section id="partidas-byte" className="scroll-mt-24 rounded-xl border border-[#6a5343] bg-[#14131a] p-5 sm:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Trophy className="h-5 w-5 text-amber-400" />
               <h2 className="text-lg font-bold text-white">
-                Citadel Leaderboard &amp; Live Runs
+                Partidas y clasificación
               </h2>
             </div>
 
@@ -196,7 +129,7 @@ export default function HomePage() {
           ) : runs.length === 0 ? (
             <div className="rounded-xl border border-dashed border-slate-800 py-10 text-center text-sm text-slate-400">
               No runs recorded yet.{" "}
-              <Link href="/play" className="text-emerald-400 underline">
+              <Link href="/tactical" className="text-emerald-400 underline">
                 Start the first breach
               </Link>{" "}
               or run the Byte Simulator!

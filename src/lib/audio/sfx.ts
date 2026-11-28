@@ -7,6 +7,7 @@ type SfxName =
   | "rug"
   | "clear"
   | "extract"
+  | "whistle"
   | "dead";
 
 let audioCtx: AudioContext | null = null;
@@ -56,6 +57,10 @@ export function playSfx(name: SfxName, enabled: boolean): void {
   if (!enabled) return;
   try {
     switch (name) {
+      case "whistle":
+        playTone(1270, 0.24, "sine", 0.04);
+        playTone(1640, 0.27, "sine", 0.035, 0.23);
+        break;
       case "move":
         playTone(320, 0.05, "triangle", 0.035);
         break;

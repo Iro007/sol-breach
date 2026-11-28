@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createRunRecord, listRuns } from "@/lib/db/runs";
 import { createInitialGameState, toByteState } from "@/lib/game/engine";
+import { verifyRunStartReceipt } from "@/lib/solana/serverSigner";
 
 export async function GET(req: NextRequest) {
   const typeParam = req.nextUrl.searchParams.get("type");
@@ -79,6 +80,10 @@ export async function POST(req: NextRequest) {
     callsign,
     seed,
   });
+
+  if (startTxSig && (!playerWallet || !await verifyRunStartReceipt(initialState, playerWallet, startTxSig))) {
+    return NextResponse.json({ error: "El inicio aún no tiene un comprobante confirmado para esta partida." }, { status: 422 });
+  }
 
   const stored = await createRunRecord({
     id: runId,

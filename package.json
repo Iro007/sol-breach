@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "tsx --test src/lib/game/engine.test.ts",
+    "test": "tsx --test src/lib/game/engine.test.ts src/lib/game/action.test.ts",
     "test:byte": "tsx scripts/test-byte-api.ts"
   },
   "dependencies": {

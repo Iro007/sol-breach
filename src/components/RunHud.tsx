@@ -34,13 +34,13 @@ export function RunHud({ state, startTxSig, settleTxSig }: RunHudProps) {
         <div className="flex items-center justify-between gap-2">
           <div>
             <div className="text-[11px] font-mono uppercase tracking-widest text-slate-400">
-              Operative
+              Operativo · Caracas 2099
             </div>
             <div className="text-lg font-bold text-white">{state.callsign}</div>
           </div>
           <div className="text-right">
             <div className="flex items-center justify-end gap-1 text-[11px] font-mono uppercase tracking-widest text-amber-400">
-              <Trophy className="h-3.5 w-3.5" /> Score
+              <Trophy className="h-3.5 w-3.5" /> Botín
             </div>
             <div className="font-mono text-2xl font-black text-amber-300">
               {state.score.toLocaleString()}
@@ -50,7 +50,7 @@ export function RunHud({ state, startTxSig, settleTxSig }: RunHudProps) {
 
         <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-800/80 pt-3 text-center">
           <div>
-            <div className="text-[10px] uppercase text-slate-500">Status</div>
+            <div className="text-[10px] uppercase text-slate-500">Estado</div>
             <div
               className={`font-mono text-xs font-bold uppercase ${
                 state.status === "extracted" || state.status === "cleared"
@@ -71,7 +71,7 @@ export function RunHud({ state, startTxSig, settleTxSig }: RunHudProps) {
             </div>
           </div>
           <div>
-            <div className="text-[10px] uppercase text-slate-500">Vaults</div>
+            <div className="text-[10px] uppercase text-slate-500">Cofres</div>
             <div className="font-mono text-xs font-bold text-slate-200">
               {state.vaultsLooted}
             </div>
@@ -101,7 +101,7 @@ export function RunHud({ state, startTxSig, settleTxSig }: RunHudProps) {
         <div>
           <div className="mb-1 flex items-center justify-between text-xs">
             <span className="flex items-center gap-1.5 font-medium text-indigo-300">
-              <Shield className="h-3.5 w-3.5" /> Hedge Shield
+              <Shield className="h-3.5 w-3.5" /> Escudo Blindado
             </span>
             <span className="font-mono text-slate-200">
               {state.player.shield} / {state.player.maxShield}
@@ -134,7 +134,7 @@ export function RunHud({ state, startTxSig, settleTxSig }: RunHudProps) {
 
         {state.player.overclocked && (
           <div className="flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs font-semibold text-amber-300">
-            <Zap className="h-3.5 w-3.5" /> OVERCLOCK ACTIVE: 1.5x Next Loot / Kill
+            <Zap className="h-3.5 w-3.5" /> MODO GUAYOYO: 1.5x Próximo Cofre/Kill
           </div>
         )}
       </div>
@@ -142,17 +142,17 @@ export function RunHud({ state, startTxSig, settleTxSig }: RunHudProps) {
       {/* Event Feed */}
       <div className="rounded-2xl border border-slate-800 bg-[#0b0e17]/95 p-4">
         <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-widest text-slate-400">
-          <Sparkles className="h-3.5 w-3.5 text-emerald-400" /> Tactical Log
+          <Sparkles className="h-3.5 w-3.5 text-emerald-400" /> Bitácora Táctica
         </div>
         <p className="text-sm leading-relaxed text-slate-200">
           {state.lastEvent}
         </p>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-2 text-[11px] font-mono text-slate-400">
           <span>
-            Portal: {state.sensor.portalDirection.toUpperCase()} (
-            {state.sensor.distanceToPortal} steps)
+            Teleférico: {state.sensor.portalDirection.toUpperCase()} (
+            {state.sensor.distanceToPortal} pasos)
           </span>
-          <span>Hidden Rugs: {state.sensor.hiddenRugsRemaining}</span>
+          <span>Bajones ocultos: {state.sensor.hiddenRugsRemaining}</span>
         </div>
 
         {txToDisplay && (
@@ -162,7 +162,7 @@ export function RunHud({ state, startTxSig, settleTxSig }: RunHudProps) {
             rel="noreferrer"
             className="mt-2.5 flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 font-mono text-[11px] text-emerald-300 hover:bg-emerald-500/20"
           >
-            <span>Verified on Solana Devnet</span>
+            <span>Verificado en Solana Devnet</span>
             <ExternalLink className="h-3.5 w-3.5" />
           </a>
         )}

@@ -93,6 +93,7 @@ export interface GameState {
   status: RunStatus;
   phase: RunPhase;
   floor: number;
+  floorName: string;
   maxFloorReached: number;
   multiplier: number;
   turn: number;
@@ -117,6 +118,7 @@ export interface BytePublicState {
   status: RunStatus;
   phase: RunPhase;
   floor: number;
+  floorName: string;
   maxFloor: number;
   maxFloorReached: number;
   multiplier: number;

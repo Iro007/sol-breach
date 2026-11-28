@@ -1,9 +1,16 @@
-# SOL BREACH
+# SOL BREACH: Caracas 2099
 
-> **Push-your-luck tactical roguelike & Byte Arena AI-streamer game on Solana Devnet.**  
+> **A Venezuelan folklore action roguelike with a tactical arena for Byte and Solana Devnet.**
 > Built solo at the Caracas Build Station for the **Dev3pack Global Hackathon**.  
 > **Live App:** https://sol-breach.vercel.app  
 > **Byte Hub & Simulator:** https://sol-breach.vercel.app/byte
+
+## Game modes
+
+- **Action (`/play`)** offers real-time combat in five illustrated arenas. Dodge the riders in Chacaíto, pick out La Sayona among her echoes, collect María Lionza's blessing in Sorte, escape Catatumbo lightning and take on El Silbón. Extract after a clear or risk your points for multipliers up to 10×. Move with WASD or arrows, fire with held click or Space, and dodge with Shift. On touch devices, use the controls below the arena.
+- **Tactical (`/tactical`)** uses a turn-based board, Byte's HTTP API, an embeddable spectator and a Solana Devnet receipt. Browser action runs are local. Both action camera modes currently render in Canvas.
+
+The hackathon update added original generated illustrations and sprites, distinct enemy attack patterns, a route with extraction decisions, a seeded fixed-step action loop, and confirmed transaction receipt validation for the tactical mode. Art ships with the project in `public/art`.
 
 ## Targeted Hackathon Tracks
 - **Solana — Best App Overall** (`Anchor` Rust program + Devnet settlement)
@@ -38,7 +45,7 @@
 +--------------------+                      | PDA: arena_config, vault,    |
                                             |      run_record              |
 +--------------------+   Phantom / Solflare +------------------------------+
-| /play Human Mode   | ------------------------------------^
+  | /tactical (Human)  | ------------------------------------^
 +--------------------+
 ```
 
@@ -65,7 +72,8 @@
 
 ### 4. Register & Test on Byte Arena
 1. Copy the auto-generated manifest from `https://your-app.vercel.app/byte` (or [`byte/sol-breach.md`](byte/sol-breach.md) with your Vercel domain).
-2. Upload it at [https://app.bytearena.fun/games/new](https://app.bytearena.fun/games/new), verify the iframe preview passes, and run a full Byte match!
+2. Open [Byte Arena Games](https://app.bytearena.fun/games), choose **Upload a game**, and paste the manifest. Check the parsed actions and spectator iframe in the preview before saving.
+3. Use **Play** to test a full match, including the extraction decision. Publish from **My games** once the run passes.
 
 ---
 

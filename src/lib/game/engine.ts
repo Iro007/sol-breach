@@ -16,7 +16,18 @@ import type {
 export const GRID_SIZE = 5;
 export const MAX_FLOOR = 5;
 export const MAX_TURNS = 120;
-export const FLOOR_MULTIPLIERS = [1.0, 1.5, 2.5, 4.0, 7.0] as const;
+export const FLOOR_MULTIPLIERS = [1.0, 1.5, 2.5, 5.0, 10.0] as const;
+export const FLOOR_NAMES = [
+  "Metro Chacaíto",
+  "Bulevar Sabana Grande",
+  "Torres Parque Central",
+  "Torre de David Cyber-Vault",
+  "Cumbre del Ávila · Salto Ángel",
+] as const;
+
+export function getFloorName(floor: number): string {
+  return FLOOR_NAMES[Math.min(Math.max(floor - 1, 0), MAX_FLOOR - 1)];
+}
 
 const PLAYER_START: Position = { x: 0, y: 4 };
 const PORTAL_POS: Position = { x: 4, y: 0 };
@@ -77,7 +88,7 @@ function makeSentinel(
     case "sandwich_bot":
       return {
         id,
-        name: "Sandwich Bot",
+        name: "Moto-Pirata MEV",
         type,
         x: pos.x,
         y: pos.y,
@@ -92,7 +103,7 @@ function makeSentinel(
     case "liquidation_drone":
       return {
         id,
-        name: "Liquidation Drone",
+        name: "Dron de Alcabala",
         type,
         x: pos.x,
         y: pos.y,
@@ -107,7 +118,7 @@ function makeSentinel(
     case "validator_turret":
       return {
         id,
-        name: "Validator Turret",
+        name: "Antena Cantv-X",
         type,
         x: pos.x,
         y: pos.y,
@@ -122,7 +133,7 @@ function makeSentinel(
     case "mev_whale_boss":
       return {
         id,
-        name: "MEV Whale Boss",
+        name: "El Silbón MEV",
         type,
         x: pos.x,
         y: pos.y,
@@ -131,7 +142,7 @@ function makeSentinel(
         atk: 3,
         range: 1,
         mobile: true,
-        bounty: 800,
+        bounty: 1000,
         alive: true,
       };
   }
@@ -230,6 +241,7 @@ export function createInitialGameState(params: {
   seed: number;
 }): GameState {
   const floor = 1;
+  const floorName = getFloorName(floor);
   const layout = generateFloorLayout(params.seed, floor);
   const multiplier = getFloorMultiplier(floor);
 
@@ -240,6 +252,7 @@ export function createInitialGameState(params: {
     status: "active",
     phase: "active",
     floor,
+    floorName,
     maxFloorReached: 1,
     multiplier,
     turn: 0,
@@ -260,8 +273,8 @@ export function createInitialGameState(params: {
     },
     portal: { ...PORTAL_POS },
     ...layout,
-    lastEvent: "Breached Floor 1 (1.0x). Reach the Exit Portal at (4,0).",
-    summary: "Breach active on Floor 1.",
+    lastEvent: `Breached Floor 1 · ${floorName} (1.0x). Reach the Teleférico Portal at (4,0).`,
+    summary: `Breach active on Floor 1 (${floorName}).`,
     moveLog: [],
   };
 }
@@ -467,7 +480,7 @@ export function applyMove(state: GameState, dir: Direction): EngineResult {
       mine.revealed = true;
       const { shieldLost, hpLost } = applyDamageToPlayer(next, mine.damage);
       logEvents.push(
-        `RUG MINE detonated for ${mine.damage} dmg (${shieldLost} shield, ${hpLost} HP)!`
+        `BAJÓN ELÉCTRICO (RUG MINE) detonated for ${mine.damage} dmg (${shieldLost} shield, ${hpLost} HP)!`
       );
     }
 
@@ -480,7 +493,7 @@ export function applyMove(state: GameState, dir: Direction): EngineResult {
       next.vaultsLooted += 1;
       const { gained, usedOverclock } = awardScore(next, vault.points);
       logEvents.push(
-        `Looted Vault Cache for +${gained} pts${usedOverclock ? " (1.5x OVERCLOCK)" : ""}!`
+        `Looted Guayana Vault Cache for +${gained} pts${usedOverclock ? " (1.5x GUAYOYO)" : ""}!`
       );
     }
 
@@ -495,7 +508,7 @@ export function applyMove(state: GameState, dir: Direction): EngineResult {
       next.player.hp = Math.min(next.player.maxHp, next.player.hp + node.hpGain);
       next.player.cu = Math.min(next.player.maxCu, next.player.cu + node.cuGain);
       logEvents.push(
-        `Synced Compute Node (+${next.player.hp - oldHp} HP, +${next.player.cu - oldCu} CU).`
+        `Ate Arepa Energética (+${next.player.hp - oldHp} HP, +${next.player.cu - oldCu} CU).`
       );
     }
   }
@@ -672,11 +685,11 @@ export function applyAbility(
       next.kills += 1;
       const { gained, usedOverclock } = awardScore(next, target.bounty);
       logEvents.push(
-        `MEV Strike annihilated ${target.name} for ${dmg} dmg (+${gained} pts${usedOverclock ? " OVERCLOCKED" : ""})!`
+        `Rayo del Catatumbo (MEV Strike) annihilated ${target.name} for ${dmg} dmg (+${gained} pts${usedOverclock ? " GUAYOYO 1.5x" : ""})!`
       );
     } else {
       logEvents.push(
-        `MEV Strike hit ${target.name} for ${dmg} dmg (${target.hp}/${target.maxHp} HP left).`
+        `Rayo del Catatumbo (MEV Strike) hit ${target.name} for ${dmg} dmg (${target.hp}/${target.maxHp} HP left).`
       );
     }
   } else if (kind === "hedge_shield") {
@@ -692,7 +705,7 @@ export function applyAbility(
     const before = next.player.shield;
     next.player.shield = Math.min(next.player.maxShield, next.player.shield + 4);
     logEvents.push(
-      `Activated Hedge Shield (+${next.player.shield - before} Shield, now ${next.player.shield}).`
+      `Activated Escudo Blindado (+${next.player.shield - before} Shield, now ${next.player.shield}).`
     );
   } else if (kind === "overclock") {
     next.turn += 1;
@@ -701,7 +714,7 @@ export function applyAbility(
     next.player.hp = Math.min(next.player.maxHp, next.player.hp + 3);
     next.player.overclocked = true;
     logEvents.push(
-      `Overclocked! +${next.player.hp - before} HP and +50% score multiplier on your next loot or kill.`
+      `Modo Guayoyo (Overclock)! +${next.player.hp - before} HP and 1.5x score multiplier on your next Vault or kill.`
     );
   }
 
@@ -767,6 +780,7 @@ export function applyChoice(
     const clearBonus = 200 * clearedFloor;
     next.score += clearBonus;
     next.floor += 1;
+    next.floorName = getFloorName(next.floor);
     next.maxFloorReached = Math.max(next.maxFloorReached, next.floor);
     next.multiplier = getFloorMultiplier(next.floor);
     next.phase = "active";
@@ -782,8 +796,8 @@ export function applyChoice(
     next.computeNodes = layout.computeNodes;
     next.rugMines = layout.rugMines;
 
-    next.lastEvent = `Breached deeper into Floor ${next.floor} (${next.multiplier}x)! +${clearBonus} floor bonus, +2 HP, +2 CU.`;
-    next.summary = `Floor ${next.floor} (${next.multiplier}x) — HP ${next.player.hp}/${next.player.maxHp}, Score ${next.score}.`;
+    next.lastEvent = `Breached deeper into Floor ${next.floor} · ${next.floorName} (${next.multiplier}x)! +${clearBonus} floor bonus, +2 HP, +2 CU.`;
+    next.summary = `Floor ${next.floor} (${next.floorName}, ${next.multiplier}x) — HP ${next.player.hp}/${next.player.maxHp}, Score ${next.score}.`;
     checkTurnLimit(next);
     next.moveLog.push({
       turn: next.turn,
@@ -916,6 +930,7 @@ export function toByteState(
     status: state.status,
     phase: state.phase,
     floor: state.floor,
+    floorName: state.floorName || getFloorName(state.floor),
     maxFloor: MAX_FLOOR,
     maxFloorReached: state.maxFloorReached,
     multiplier: state.multiplier,

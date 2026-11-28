@@ -13,7 +13,6 @@ import type {
   EngineResult,
   FloorChoice,
 } from "@/lib/game/types";
-import { tryServerSettleRunOnChain } from "@/lib/solana/serverSigner";
 
 export async function GET(
   _req: NextRequest,
@@ -52,6 +51,9 @@ export async function POST(
     return NextResponse.json({ error: "Run not found." }, { status: 404 });
   }
 
+  if (run.is_ai_agent) {
+    return NextResponse.json({ error: "Use the authenticated Byte API for agent runs." }, { status: 403 });
+  }
   let body: {
     action?: unknown;
     dir?: unknown;
@@ -93,20 +95,10 @@ export async function POST(
     );
   }
 
-  let settleTxSig = run.settle_tx_sig;
-  if (
-    result.state.phase === "finished" &&
-    !settleTxSig &&
-    !run.player_wallet
-  ) {
-    settleTxSig = await tryServerSettleRunOnChain(result.state);
-  }
-
   const updated = await updateRunRecord({
     runId: run.id,
     expectedTurn: run.turn,
     nextState: result.state,
-    settleTxSig,
   });
 
   return NextResponse.json({

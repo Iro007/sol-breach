@@ -1,12 +1,13 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import {
   getRunByApiKey,
+  attachTxSignature,
   updateRunRecord,
   type PublicRunSummary,
 } from "@/lib/db/runs";
 import { toByteState } from "@/lib/game/engine";
 import type { EngineResult } from "@/lib/game/types";
-import { tryServerSettleRunOnChain } from "@/lib/solana/serverSigner";
+import { isServerSettlementEnabled, tryServerSettleRunOnChain } from "@/lib/solana/serverSigner";
 
 export function resolveOrigin(req: NextRequest): string {
   const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
@@ -74,17 +75,17 @@ export async function commitByteAction(params: {
     );
   }
 
-  let settleTxSig = run.settle_tx_sig;
-  if (result.state.phase === "finished" && !settleTxSig) {
-    settleTxSig = await tryServerSettleRunOnChain(result.state);
-  }
-
   const updated = await updateRunRecord({
     runId: run.id,
     expectedTurn: run.turn,
     nextState: result.state,
-    settleTxSig,
   });
+  if (updated.phase === "finished" && updated.start_tx_sig && !updated.settle_tx_sig && isServerSettlementEnabled()) {
+    after(async () => {
+      const signature = await tryServerSettleRunOnChain(updated.state_json);
+      if (signature) await attachTxSignature({ runId: updated.id, settleTxSig: signature });
+    });
+  }
 
   return NextResponse.json(
     toByteState(updated.state_json, {

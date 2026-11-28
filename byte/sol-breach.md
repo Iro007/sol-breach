@@ -1,17 +1,16 @@
-# SOL BREACH
+# SOL BREACH: Caracas 2099
 
-You are infiltrating a 5-floor Solana MEV Citadel on a 5x5 grid (`x` 0..4 left-to-right, `y` 0..4 top-to-bottom). You spawn at `(0,4)` and must reach the Exit Portal `P` at `(4,0)`. Stepping onto the portal on Floors 1-4 pauses in `phase: "floor_clear"` where you must call `choose` with `"extract"` (locks in a WIN and keeps your score) or `"breach_deeper"` (descends to the next floor for bigger multipliers: 1.0x -> 1.5x -> 2.5x -> 4.0x -> 7.0x). Reaching the Floor 5 portal wins outright (`status: "cleared"`, +1000 bonus).
+You are infiltrating a 5-floor Venezuelan cyberpunk MEV Citadel on a 5x5 grid (`x` 0..4 left-to-right, `y` 0..4 top-to-bottom), climbing from Metro Chacaíto to Cumbre del Ávila. You spawn at `(0,4)` and must reach the Teleférico Portal `P` at `(4,0)`. Reaching the portal on Floors 1-4 pauses in `phase: "floor_clear"` where you must call `choose` with `"extract"` (locks a WIN) or `"breach_deeper"` (multipliers: 1.0x -> 1.5x -> 2.5x -> 5.0x -> 10.0x). Reaching Floor 5 Portal wins outright (`status: "cleared"`, +1000 bonus).
 
 ## Rules & Combat
-- **Move (`move`)**: Steps 1 tile (`up` = y-1, `down` = y+1, `left` = x-1, `right` = x+1) and regenerates +1 CU. Moving onto an enemy Sentinel performs a 3-dmg melee strike.
-- **Rug Mines (`sensor.adjacentRugs`)**: Hidden mines deal 3 dmg if stepped on. Your sensor tells you how many un-detonated mines are in the 8 surrounding tiles! Use `ability(scan_rugs)` (1 CU) to reveal ALL mines on the floor **without** giving enemies a turn.
-- **Tactical Abilities (`ability`)**: `hedge_shield` (2 CU, +4 Shield), `mev_strike` (2 CU, 4 dmg to nearest Sentinel within Manhattan distance <= 2), `overclock` (2 CU, +3 HP and 1.5x points on your next Vault `$` or kill).
-- **Sentinels**: Sandwich Bots & Liquidation Drones chase you and hit at distance 1. Validator Turrets don't move and shoot at distance <= 2. Floor 5 guards the MEV Whale Boss (12 HP, +800 bounty).
+- **Move (`move`)**: Steps 1 tile (`up`=y-1, `down`=y+1, `left`=x-1, `right`=x+1) and regenerates +1 CU. Moving onto an enemy strikes for 3 dmg.
+- **Bajón Eléctrico Mines (`sensor.adjacentRugs`)**: Hidden mines deal 3 dmg. Your radar shows how many un-detonated mines are in the 8 surrounding tiles! Use `ability(scan_rugs)` (1 CU) to reveal ALL mines on the floor **without** giving enemies a turn.
+- **Tactical Abilities (`ability`)**: `hedge_shield` (2 CU, +4 Shield), `mev_strike` ("Rayo del Catatumbo", 2 CU, 4 dmg within distance <= 2), `overclock` ("Modo Guayoyo", 2 CU, +3 HP & 1.5x next Vault `$` or kill).
+- **Enemies & Loot**: Grab Guayana SOL Vaults (`$`) and Arepa Energética Nodes (`C`, +HP/+CU). Beware Moto-Piratas, Dron de Alcabala, Antena Cantv-X (shoots at range <= 2), and Floor 5 Boss **El Silbón MEV** (12 HP, +1000 bounty).
 
 ## Strategy & Narration
-- Check `canUseAbilities` and `sensor.adjacentRugs` before moving blindly! If `adjacentRugs > 0`, cast `scan_rugs` when you have CU.
-- Grab Vault Caches (`$`) on your path to the portal, and use `overclock` right before claiming high-value Vaults or killing the MEV Whale.
-- Narrate the push-your-luck tension at every portal: if HP is low (<5) with high score, debate extracting safely vs. risking it all deeper in the Citadel!
+- Check `canUseAbilities` and `sensor.adjacentRugs` before moving! Cast `scan_rugs` if `adjacentRugs > 0`.
+- Narrate the Caracas 2099 flavor and push-your-luck tension at every Teleférico Portal: debate extracting safely vs. risking everything for 5x-10x on El Ávila!
 
 ```json
 {

@@ -1,572 +1,251 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { PublicKey, Transaction } from "@solana/web3.js";
-import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUp,
-  Cpu,
-  Eye,
-  Flame,
-  LogOut,
-  Play,
-  Radar,
-  RefreshCw,
-  Shield,
-  ShieldCheck,
-  Volume2,
-  VolumeX,
-  Zap,
-} from "lucide-react";
-import { ArenaBoard } from "@/components/ArenaBoard";
+import { ArrowRight, AudioLines, CircleHelp, Heart, VolumeX } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
-import { RunHud } from "@/components/RunHud";
-import { useSolanaWallet } from "@/components/SolanaProvider";
 import { playSfx } from "@/lib/audio/sfx";
-import type {
-  AbilityKind,
-  BytePublicState,
-  Direction,
-  FloorChoice,
-  MoveLogEntry,
-} from "@/lib/game/types";
-import {
-  buildSettleRunInstruction,
-  buildStartRunInstruction,
-  isCustomProgramConfigured,
-} from "@/lib/solana/program";
+import { ACTION_HZ, choosePath, MAX_HP, rooms, startRun, tick, type Point } from "@/lib/game/action";
+import { ARENA_ART, paint, unproject, VIEW_HEIGHT, VIEW_WIDTH } from "@/lib/game/actionView";
+
+const controls = new Set(["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " ", "shift"]);
+const button = "game-button";
+const hints = [
+  "Muévete con WASD o flechas. Mantén clic para apuntar y disparar, o usa Espacio. Esquiva con Shift.",
+  "Las copias no tienen sombra. Dispara a la figura que sí la proyecta.",
+  "María Lionza guarda una bendición para quienes decidan seguir.",
+  "Sal de las marcas azules antes de que caiga el relámpago.",
+  "Mira el suelo cuando suene el silbido. Herido, El Silbón ataca con más frecuencia.",
+];
+const statusOf = (run: ReturnType<typeof startRun>) => ({
+  hp: run.hp, score: run.score, room: run.room, phase: run.phase,
+  remaining: run.enemies.length, warning: run.enemies.some(enemy => enemy.windup > 0),
+});
 
 export default function PlayPage() {
-  const { publicKey, connected, sendTransaction } = useSolanaWallet();
-
-  const [callsign, setCallsign] = useState("CaracasRunner");
-  const [onChainMode, setOnChainMode] = useState(false);
-  const [runId, setRunId] = useState<string | null>(null);
-  const [state, setState] = useState<BytePublicState | null>(null);
-  const [moveLog, setMoveLog] = useState<MoveLogEntry[]>([]);
-  const [startTxSig, setStartTxSig] = useState<string | null>(null);
-  const [settleTxSig, setSettleTxSig] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [settling, setSettling] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [soundOn, setSoundOn] = useState(true);
-
-  const customProgramReady = isCustomProgramConfigured();
-
-  const handleStartRun = async () => {
-    setError(null);
-    setBusy(true);
-    setSettleTxSig(null);
-    setStartTxSig(null);
-
-    try {
-      let preRunId: string | undefined;
-      let preSeed: number | undefined;
-      let txSig: string | undefined;
-
-      if (onChainMode && connected && publicKey && customProgramReady) {
-        const randHex = Array.from(crypto.getRandomValues(new Uint8Array(6)))
-          .map((b) => b.toString(16).padStart(2, "0"))
-          .join("");
-        preRunId = `run_${randHex}`;
-        preSeed = Math.floor(100_000 + Math.random() * 900_000_000);
-        const ix = await buildStartRunInstruction({
-          player: new PublicKey(publicKey),
-          runId: preRunId,
-          seed: preSeed,
-          callsign: callsign.trim() || "Runner",
-          isAiAgent: false,
-          stakeWager: false,
-        });
-        txSig = await sendTransaction(new Transaction().add(ix));
-        setStartTxSig(txSig);
-      }
-
-      const res = await fetch("/api/runs", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          callsign: callsign.trim() || "Runner",
-          playerWallet: connected ? publicKey : null,
-          startTxSig: txSig,
-          runId: preRunId,
-          seed: preSeed,
-        }),
-      });
-      const json = (await res.json()) as {
-        runId: string;
-        state: BytePublicState;
-        moveLog: MoveLogEntry[];
-        error?: string;
-      };
-      if (!res.ok) throw new Error(json.error || "Failed to start run");
-
-      setRunId(json.runId);
-      setState(json.state);
-      setMoveLog(json.moveLog || []);
-      playSfx("clear", soundOn);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to start run");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const dispatchAction = useCallback(
-    async (payload: {
-      action: "move" | "ability" | "choose" | "retreat";
-      dir?: Direction;
-      kind?: AbilityKind;
-      choice?: FloorChoice;
-    }) => {
-      if (!runId || busy) return;
-      setError(null);
-      setBusy(true);
-      try {
-        const res = await fetch(`/api/runs/${runId}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-        const json = (await res.json()) as {
-          state?: BytePublicState;
-          moveLog?: MoveLogEntry[];
-          settleTxSig?: string | null;
-          error?: string;
-        };
-        if (json.state) {
-          setState(json.state);
-          if (json.moveLog) setMoveLog(json.moveLog);
-          if (json.settleTxSig) setSettleTxSig(json.settleTxSig);
-        }
-        if (!res.ok) {
-          setError(json.error || "Invalid move");
-          return;
-        }
-
-        const next = json.state!;
-        if (next.status === "eliminated" || next.status === "retreated") {
-          playSfx("dead", soundOn);
-        } else if (next.status === "extracted" || next.status === "cleared") {
-          playSfx("extract", soundOn);
-        } else if (next.phase === "floor_clear") {
-          playSfx("clear", soundOn);
-        } else if (next.lastEvent.includes("RUG MINE")) {
-          playSfx("rug", soundOn);
-        } else if (next.lastEvent.includes("Looted Vault")) {
-          playSfx("vault", soundOn);
-        } else if (payload.kind === "scan_rugs") {
-          playSfx("scan", soundOn);
-        } else if (payload.kind === "hedge_shield") {
-          playSfx("shield", soundOn);
-        } else if (
-          payload.kind === "mev_strike" ||
-          next.lastEvent.includes("Slashed") ||
-          next.lastEvent.includes("Struck")
-        ) {
-          playSfx("hit", soundOn);
-        } else {
-          playSfx("move", soundOn);
-        }
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Action failed");
-      } finally {
-        setBusy(false);
-      }
-    },
-    [busy, runId, soundOn]
-  );
-
-  const handleSettleOnChain = async () => {
-    if (!runId || !state || !connected || !publicKey) return;
-    setError(null);
-    setSettling(true);
-    try {
-      const playerPk = new PublicKey(publicKey);
-      const ix = await buildSettleRunInstruction({
-        player: playerPk,
-        signer: playerPk,
-        runId,
-        status: state.status,
-        floorReached: state.maxFloorReached,
-        finalScore: state.score,
-        turnsTaken: state.turn,
-        moveLog,
-      });
-      const sig = await sendTransaction(new Transaction().add(ix));
-      setSettleTxSig(sig);
-
-      await fetch(`/api/runs/${runId}/settle`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ settleTxSig: sig }),
-      });
-      playSfx("extract", soundOn);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "On-chain settlement failed"
-      );
-    } finally {
-      setSettling(false);
-    }
-  };
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const run = useRef<ReturnType<typeof startRun> | null>(null);
+  const keys = useRef(new Set<string>());
+  const pointer = useRef<{ aim?: Point; down: boolean }>({ down: false });
+  const dodge = useRef(false);
+  const [angled, setAngled] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [motionSetting, setMotionSetting] = useState<boolean | null>(null);
+  const [systemReduced, setSystemReduced] = useState(false);
+  const [help, setHelp] = useState(false);
+  const [status, setStatus] = useState<ReturnType<typeof statusOf> | null>(null);
+  const reducedMotion = motionSetting ?? systemReduced;
 
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (!state || state.phase === "finished") return;
-      if (
-        document.activeElement &&
-        ["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)
-      ) {
-        return;
-      }
+    const preference = matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setSystemReduced(preference.matches);
+    sync();
+    preference.addEventListener("change", sync);
+    return () => preference.removeEventListener("change", sync);
+  }, []);
 
-      if (state.phase === "active") {
-        if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
-          e.preventDefault();
-          dispatchAction({ action: "move", dir: "up" });
-        } else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") {
-          e.preventDefault();
-          dispatchAction({ action: "move", dir: "down" });
-        } else if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
-          e.preventDefault();
-          dispatchAction({ action: "move", dir: "left" });
-        } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
-          e.preventDefault();
-          dispatchAction({ action: "move", dir: "right" });
-        } else if (e.key === "1") {
-          dispatchAction({ action: "ability", kind: "scan_rugs" });
-        } else if (e.key === "2") {
-          dispatchAction({ action: "ability", kind: "hedge_shield" });
-        } else if (e.key === "3") {
-          dispatchAction({ action: "ability", kind: "mev_strike" });
-        } else if (e.key === "4") {
-          dispatchAction({ action: "ability", kind: "overclock" });
-        }
-      } else if (state.phase === "floor_clear") {
-        if (e.key === "e" || e.key === "E") {
-          dispatchAction({ action: "choose", choice: "extract" });
-        } else if (e.key === "b" || e.key === "B") {
-          dispatchAction({ action: "choose", choice: "breach_deeper" });
-        }
-      }
+  useEffect(() => {
+    const context = canvas.current?.getContext("2d");
+    if (!context) return;
+    const preview = startRun(2099);
+    let frame = 0;
+    let previous = performance.now();
+    let accumulator = 0;
+    const dt = 1 / ACTION_HZ;
+    let published = "";
+    const clear = () => { keys.current.clear(); pointer.current.down = false; dodge.current = false; accumulator = 0; };
+    const keyDown = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+      if (!controls.has(key) || run.current?.phase !== "fight" || help) return;
+      if (event.target instanceof HTMLButtonElement && key === " ") return;
+      event.preventDefault();
+      keys.current.add(key);
+      if (key === "shift" && !event.repeat) dodge.current = true;
     };
+    const keyUp = (event: KeyboardEvent) => keys.current.delete(event.key.toLowerCase());
+    const render = (now: number) => {
+      const active = run.current;
+      if (active && !document.hidden && !help) {
+        const whistle = active.whistle;
+        const impact = active.impact;
+        const hp = active.hp;
+        const phase = active.phase;
+        const pressed = keys.current;
+        const has = (a: string, b: string) => Number(pressed.has(a) || pressed.has(b));
+        accumulator += Math.min(0.1, Math.max(0, (now - previous) / 1000));
+        while (accumulator >= dt) {
+          tick(active, {
+            move: { x: has("d", "arrowright") - has("a", "arrowleft"), y: has("s", "arrowdown") - has("w", "arrowup") },
+            aim: pointer.current.down ? pointer.current.aim : undefined,
+            fire: pointer.current.down || pressed.has(" "),
+            dodge: dodge.current,
+          }, dt);
+          dodge.current = false;
+          accumulator -= dt;
+        }
+        if (active.whistle !== whistle) playSfx("whistle", !muted);
+        if (active.hp < hp) playSfx(active.hp <= 0 ? "dead" : "hit", !muted);
+        if (active.impact > impact) playSfx("scan", !muted);
+        if (phase === "fight" && (active.phase === "choice" || active.phase === "won")) playSfx("clear", !muted);
+        const next = statusOf(active);
+        const signature = JSON.stringify(next);
+        if (signature !== published) {
+          published = signature;
+          setStatus(next);
+        }
+      }
+      paint(context, active ?? preview, angled, reducedMotion);
+      previous = now;
+      frame = requestAnimationFrame(render);
+    };
+    frame = requestAnimationFrame(render);
+    window.addEventListener("keydown", keyDown);
+    window.addEventListener("keyup", keyUp);
+    window.addEventListener("blur", clear);
+    document.addEventListener("visibilitychange", clear);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("keydown", keyDown);
+      window.removeEventListener("keyup", keyUp);
+      window.removeEventListener("blur", clear);
+      document.removeEventListener("visibilitychange", clear);
+      clear();
+    };
+  }, [angled, help, muted, reducedMotion]);
 
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [dispatchAction, state]);
+  const start = () => {
+    run.current = startRun();
+    keys.current.clear();
+    pointer.current.down = false;
+    dodge.current = false;
+    setStatus(statusOf(run.current));
+    playSfx("shield", !muted);
+    canvas.current?.focus();
+  };
+  const choose = (deeper: boolean) => {
+    if (!run.current) return;
+    choosePath(run.current, deeper);
+    setStatus(statusOf(run.current));
+    playSfx(deeper ? "shield" : "extract", !muted);
+    if (deeper) canvas.current?.focus();
+  };
+
+  const roomIndex = status?.room ?? 0;
+  const room = rooms[roomIndex];
+  const nextRoom = rooms[roomIndex + 1];
 
   return (
-    <div className="min-h-screen cyber-grid-bg">
+    <>
       <Navbar />
-
-      <main className="mx-auto max-w-5xl px-4 py-6 space-y-6">
-        {/* Top Setup Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800 bg-[#0b0e17]/95 p-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <input
-              type="text"
-              maxLength={24}
-              value={callsign}
-              onChange={(e) => setCallsign(e.target.value)}
-              placeholder="Callsign"
-              className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-mono text-white outline-none focus:border-emerald-400"
-            />
-            <button
-              onClick={handleStartRun}
-              disabled={busy}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-4 py-2 text-sm font-bold text-slate-950 transition hover:bg-emerald-300 disabled:opacity-50"
-            >
-              {runId ? (
-                <RefreshCw className="h-4 w-4" />
-              ) : (
-                <Play className="h-4 w-4" />
-              )}
-              {runId ? "New Breach" : "Start Breach"}
-            </button>
-
-            {connected && customProgramReady && (
-              <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-300">
-                <input
-                  type="checkbox"
-                  checked={onChainMode}
-                  onChange={(e) => setOnChainMode(e.target.checked)}
-                  className="rounded border-slate-700 bg-slate-900 accent-emerald-400"
-                />
-                Sign Devnet <code className="text-emerald-300">start_run</code>
-              </label>
-            )}
+      <main className="game-shell mx-auto max-w-5xl px-3 py-5 sm:px-4 sm:py-8">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="game-kicker">{room.region} · {roomIndex + 1}/{rooms.length}</p>
+            <h1 className="game-title text-3xl sm:text-5xl">{room.name}</h1>
           </div>
-
-          <div className="flex items-center gap-2">
-            {runId && (
-              <Link
-                href={`/watch/${runId}`}
-                target="_blank"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-purple-500/40 bg-purple-500/15 px-3 py-2 text-xs font-semibold text-purple-200 hover:bg-purple-500/25"
-              >
-                <Eye className="h-3.5 w-3.5" /> Open Spectator Screen
-              </Link>
-            )}
-            <button
-              onClick={() => setSoundOn((s) => !s)}
-              className="rounded-xl border border-slate-700 bg-slate-900 p-2 text-slate-300 hover:text-white"
-              title={soundOn ? "Mute SFX" : "Enable SFX"}
-            >
-              {soundOn ? (
-                <Volume2 className="h-4 w-4 text-emerald-400" />
-              ) : (
-                <VolumeX className="h-4 w-4 text-slate-500" />
-              )}
-            </button>
+          <div className="flex flex-wrap gap-2" aria-label="Opciones de partida">
+            <button className={button} aria-pressed={!angled} onClick={() => { setAngled(false); canvas.current?.focus(); }}>Cenital</button>
+            <button className={button} aria-pressed={angled} onClick={() => { setAngled(true); canvas.current?.focus(); }}>Isométrica</button>
+            <button className={button} aria-label={muted ? "Activar sonido" : "Silenciar"} aria-pressed={muted} onClick={() => setMuted(!muted)}>{muted ? <VolumeX size={16} /> : <AudioLines size={16} />}</button>
+            <button className={button} aria-label="Ayuda y accesibilidad" aria-expanded={help} onClick={() => setHelp(!help)}><CircleHelp size={16} /></button>
           </div>
         </div>
 
-        {error && (
-          <div className="rounded-xl border border-rose-500/50 bg-rose-500/15 px-4 py-2.5 text-sm text-rose-200">
-            {error}
+        <div className="game-hud">
+          <div className="flex gap-1" aria-label={`Vida ${status?.hp ?? MAX_HP} de ${MAX_HP}`}>
+            {Array.from({ length: MAX_HP }, (_, index) => <Heart key={index} size={15} aria-hidden="true" className={index < (status?.hp ?? MAX_HP) ? "fill-[#f87f78] text-[#f87f78]" : "text-[#9d7575]"} />)}
           </div>
-        )}
+          <span>{room.enemy}{status?.phase === "fight" && " · " + status.remaining}</span>
+          <span className="font-mono text-amber-200">{status?.score ?? 0} pts · {room.multiplier}×</span>
+        </div>
 
-        {!state ? (
-          <div className="rounded-3xl border border-slate-800 bg-[#0b0e17]/90 p-8 text-center space-y-4">
-            <h1 className="text-2xl font-black text-white">
-              Ready to Breach the MEV Citadel?
-            </h1>
-            <p className="mx-auto max-w-xl text-sm text-slate-400">
-              Spawn at <code className="text-emerald-300">(0,4)</code> and
-              fight your way to the Exit Portal at{" "}
-              <code className="text-purple-300">(4,0)</code>. Use{" "}
-              <strong>WASD / Arrow keys</strong> to move,{" "}
-              <strong>1–4</strong> for abilities, and watch your{" "}
-              <span className="text-amber-300">Rug Proximity Radar</span>!
+        <div className="game-stage relative overflow-hidden">
+          <canvas ref={canvas} width={VIEW_WIDTH} height={VIEW_HEIGHT} tabIndex={0}
+            aria-label="Arena de combate. Muévete con WASD o flechas, dispara con espacio y esquiva con Shift."
+            className="block h-auto w-full touch-none focus-visible:outline-2 focus-visible:outline-emerald-300"
+            onPointerDown={event => {
+              if (run.current?.phase !== "fight") return;
+              const bounds = event.currentTarget.getBoundingClientRect();
+              pointer.current = {
+                down: true,
+                aim: unproject({ x: (event.clientX - bounds.left) * VIEW_WIDTH / bounds.width, y: (event.clientY - bounds.top) * VIEW_HEIGHT / bounds.height + 11 }, angled),
+              };
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerMove={event => {
+              if (!pointer.current.down) return;
+              const bounds = event.currentTarget.getBoundingClientRect();
+              pointer.current.aim = unproject({ x: (event.clientX - bounds.left) * VIEW_WIDTH / bounds.width, y: (event.clientY - bounds.top) * VIEW_HEIGHT / bounds.height + 11 }, angled);
+            }}
+            onLostPointerCapture={() => { pointer.current.down = false; }}
+          />
+          {status?.warning && status.phase === "fight" && (
+            <p className="pointer-events-none absolute inset-x-0 top-2 text-center text-sm font-bold text-amber-200">
+              {["¡Esquiva la carga!", "¡Busca la sombra!", "¡Sal del círculo!", "¡Va a caer un rayo!", "Un silbido lejano… ¡esquiva!"][roomIndex]}
             </p>
-            <button
-              onClick={handleStartRun}
-              disabled={busy}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-6 py-3 text-sm font-bold text-slate-950 hover:bg-emerald-300"
-            >
-              <Play className="h-4 w-4" /> Launch Floor 1
-            </button>
-          </div>
-        ) : (
-          <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
-            <div className="space-y-4">
-              <ArenaBoard state={state} />
-
-              {/* Controls */}
-              {state.phase === "floor_clear" ? (
-                <div className="rounded-2xl border border-amber-400/50 bg-amber-500/10 p-5 space-y-3">
-                  <div className="text-sm font-black uppercase tracking-wide text-amber-300">
-                    Floor {state.floor} Cleared! Make Your Call:
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <button
-                      onClick={() =>
-                        dispatchAction({ action: "choose", choice: "extract" })
-                      }
-                      disabled={busy}
-                      className="rounded-xl bg-emerald-400 px-4 py-3 text-sm font-black text-slate-950 hover:bg-emerald-300"
-                    >
-                      EXTRACT NOW (+{100 * state.floor} Bonus) [E]
-                    </button>
-                    <button
-                      onClick={() =>
-                        dispatchAction({
-                          action: "choose",
-                          choice: "breach_deeper",
-                        })
-                      }
-                      disabled={busy}
-                      className="rounded-xl border border-purple-400 bg-purple-600/30 px-4 py-3 text-sm font-black text-purple-100 hover:bg-purple-600/50"
-                    >
-                      BREACH FLOOR {state.floor + 1} [B]
-                    </button>
-                  </div>
-                </div>
-              ) : state.phase === "finished" ? (
-                <div className="rounded-2xl border border-slate-800 bg-[#0b0e17]/95 p-5 flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <div className="text-sm font-bold text-white">
-                      Run Complete — {state.status.toUpperCase()}
+          )}
+          {(status?.phase !== "fight" || help) && (
+            <div className="game-scrim absolute inset-0 grid place-items-center overflow-auto p-3 text-center">
+              <div className="max-w-lg space-y-2 sm:space-y-4">
+                {!status && !help && <p className="game-kicker">Caracas · 2099</p>}
+                <h2 className="game-title text-2xl sm:text-6xl">
+                  {help ? "Controles" : status?.phase === "choice" ? "¿Extraes o sigues?" : status?.phase === "won" ? "Botín asegurado" : status?.phase === "lost" ? "Perdiste el botín" : "SOL BREACH"}
+                </h2>
+                {help ? (
+                  <>
+                    <p className="text-xs text-slate-100 sm:text-sm">{hints[0]}</p>
+                    <div className="flex flex-wrap justify-center gap-2">
+                      <button className={button} aria-pressed={reducedMotion} onClick={() => setMotionSetting(!reducedMotion)}>Movimiento reducido</button>
+                      <button className={button} onClick={() => { setHelp(false); canvas.current?.focus(); }}>Volver</button>
                     </div>
-                    <div className="text-xs text-slate-400">{state.summary}</div>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {connected &&
-                      customProgramReady &&
-                      startTxSig &&
-                      !settleTxSig && (
-                        <button
-                          onClick={handleSettleOnChain}
-                          disabled={settling}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400 bg-emerald-500/20 px-4 py-2 text-xs font-bold text-emerald-200 hover:bg-emerald-500/30"
-                        >
-                          <ShieldCheck className="h-4 w-4" />
-                          {settling ? "Settling..." : "Settle Proof on Devnet"}
-                        </button>
-                      )}
-                    <button
-                      onClick={handleStartRun}
-                      className="rounded-xl bg-emerald-400 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-300"
-                    >
-                      Play Again
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {/* D-Pad */}
-                  <div className="rounded-2xl border border-slate-800 bg-[#0b0e17]/95 p-4">
-                    <div className="mb-2 text-[11px] font-mono uppercase text-slate-400">
-                      Move / Melee Strike (WASD or Arrows)
+                  </>
+                ) : status?.phase === "choice" ? (
+                  <>
+                    <p className="text-xs text-slate-100 sm:text-sm">
+                      {status.score} pts en riesgo · {status.hp}/{MAX_HP} de vida. {nextRoom.name} da {nextRoom.multiplier}× puntos.
+                      {roomIndex === 2 && " María Lionza te ofrece una bendición: +2 de vida y disparos más rápidos si sigues."}
+                    </p>
+                    <div className="flex flex-wrap justify-center gap-2">
+                      <button className={button} onClick={() => choose(false)}>Extraer</button>
+                      <button className={button} onClick={() => choose(true)}>Seguir · {nextRoom.multiplier}×</button>
                     </div>
-                    <div className="mx-auto grid w-40 grid-cols-3 gap-1.5">
-                      <div />
-                      <button
-                        onClick={() =>
-                          dispatchAction({ action: "move", dir: "up" })
-                        }
-                        disabled={busy}
-                        className="flex h-11 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-200 hover:border-emerald-400 hover:text-emerald-300"
-                      >
-                        <ArrowUp className="h-5 w-5" />
-                      </button>
-                      <div />
-                      <button
-                        onClick={() =>
-                          dispatchAction({ action: "move", dir: "left" })
-                        }
-                        disabled={busy}
-                        className="flex h-11 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-200 hover:border-emerald-400 hover:text-emerald-300"
-                      >
-                        <ArrowLeft className="h-5 w-5" />
-                      </button>
-                      <button
-                        onClick={() =>
-                          dispatchAction({ action: "move", dir: "down" })
-                        }
-                        disabled={busy}
-                        className="flex h-11 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-200 hover:border-emerald-400 hover:text-emerald-300"
-                      >
-                        <ArrowDown className="h-5 w-5" />
-                      </button>
-                      <button
-                        onClick={() =>
-                          dispatchAction({ action: "move", dir: "right" })
-                        }
-                        disabled={busy}
-                        className="flex h-11 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-200 hover:border-emerald-400 hover:text-emerald-300"
-                      >
-                        <ArrowRight className="h-5 w-5" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Abilities */}
-                  <div className="rounded-2xl border border-slate-800 bg-[#0b0e17]/95 p-4 space-y-2">
-                    <div className="text-[11px] font-mono uppercase text-slate-400">
-                      Abilities (Keys 1–4)
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        onClick={() =>
-                          dispatchAction({
-                            action: "ability",
-                            kind: "scan_rugs",
-                          })
-                        }
-                        disabled={busy || !state.canUseAbilities.scan_rugs}
-                        className="flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 text-left text-xs font-semibold text-amber-200 disabled:opacity-35"
-                      >
-                        <Radar className="h-4 w-4 shrink-0" />
-                        <span>[1] Scan (1 CU)</span>
-                      </button>
-                      <button
-                        onClick={() =>
-                          dispatchAction({
-                            action: "ability",
-                            kind: "hedge_shield",
-                          })
-                        }
-                        disabled={busy || !state.canUseAbilities.hedge_shield}
-                        className="flex items-center gap-1.5 rounded-xl border border-indigo-500/40 bg-indigo-500/10 px-2.5 py-2 text-left text-xs font-semibold text-indigo-200 disabled:opacity-35"
-                      >
-                        <Shield className="h-4 w-4 shrink-0" />
-                        <span>[2] Shield (2 CU)</span>
-                      </button>
-                      <button
-                        onClick={() =>
-                          dispatchAction({
-                            action: "ability",
-                            kind: "mev_strike",
-                          })
-                        }
-                        disabled={busy || !state.canUseAbilities.mev_strike}
-                        className="flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-2.5 py-2 text-left text-xs font-semibold text-rose-200 disabled:opacity-35"
-                      >
-                        <Flame className="h-4 w-4 shrink-0" />
-                        <span>[3] MEV Hit (2 CU)</span>
-                      </button>
-                      <button
-                        onClick={() =>
-                          dispatchAction({
-                            action: "ability",
-                            kind: "overclock",
-                          })
-                        }
-                        disabled={busy || !state.canUseAbilities.overclock}
-                        className="flex items-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-2.5 py-2 text-left text-xs font-semibold text-cyan-200 disabled:opacity-35"
-                      >
-                        <Zap className="h-4 w-4 shrink-0" />
-                        <span>[4] Overclock</span>
-                      </button>
-                    </div>
-                    <button
-                      onClick={() => dispatchAction({ action: "retreat" })}
-                      disabled={busy}
-                      className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 py-1.5 text-xs text-slate-400 hover:border-rose-500/40 hover:text-rose-300"
-                    >
-                      <LogOut className="h-3.5 w-3.5" /> Emergency Retreat
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="space-y-4">
-              <RunHud
-                state={state}
-                startTxSig={startTxSig}
-                settleTxSig={settleTxSig}
-              />
-
-              {/* Quick Guide */}
-              <div className="rounded-2xl border border-slate-800 bg-[#0b0e17]/95 p-4 text-xs text-slate-400 space-y-1.5">
-                <div className="flex items-center gap-1.5 font-mono uppercase text-slate-300">
-                  <Cpu className="h-3.5 w-3.5 text-purple-400" /> Field Guide
-                </div>
-                <p>
-                  • <strong className="text-slate-200">Scan Rugs (1 CU)</strong>
-                  : Free turn! Reveals all hidden Rug Mines on the floor without
-                  waking Sentinels.
-                </p>
-                <p>
-                  • <strong className="text-slate-200">MEV Strike (2 CU)</strong>
-                  : Snipes nearest enemy within 2 tiles for 4 dmg.
-                </p>
-                <p>
-                  • <strong className="text-slate-200">Overclock (2 CU)</strong>
-                  : +3 HP and 1.5x points on your next Vault or kill.
-                </p>
+                  </>
+                ) : (
+                  <>
+                    {status?.phase === "won" && <p className="text-sm text-amber-200">{status.score} puntos extraídos</p>}
+                    <button className="game-cta" onClick={start}>{status ? "Jugar otra vez" : "Entrar al mercado"} <ArrowRight size={16} /></button>
+                  </>
+                )}
               </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
+
+        <div className="mt-3 flex flex-wrap justify-between gap-2 text-xs text-slate-300">
+          <span>{hints[roomIndex]}</span>
+          <Link href="/tactical" className="text-emerald-300 underline">Modo táctico de Byte</Link>
+        </div>
+        <ol className="game-route" aria-label="Recorrido de la incursión">
+          {rooms.map((stop, index) => (
+            <li key={stop.name} aria-current={index === roomIndex ? "step" : undefined} style={{ backgroundImage: `linear-gradient(0deg,#0d1019 0%,#0d101940 100%),url(/art/${ARENA_ART[index]}.webp)` }}>
+              <strong>{stop.multiplier}×</strong>
+              <span>{stop.name}</span>
+            </li>
+          ))}
+        </ol>
+        <div className="mt-3 hidden flex-wrap justify-center gap-2 pointer-coarse:flex" aria-label="Controles táctiles">
+          {[["←", "a"], ["↑", "w"], ["↓", "s"], ["→", "d"], ["Disparar", " "], ["Esquivar", "shift"]].map(([label, key]) => (
+            <button key={key} className={button + " touch-none"}
+              onPointerDown={event => {
+                event.currentTarget.setPointerCapture(event.pointerId);
+                keys.current.add(key);
+                if (key === "shift") dodge.current = true;
+              }}
+              onLostPointerCapture={() => keys.current.delete(key)}
+            >{label}</button>
+          ))}
+        </div>
       </main>
-    </div>
+    </>
   );
 }

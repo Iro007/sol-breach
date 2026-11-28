@@ -12,23 +12,24 @@ export function Navbar() {
 
   const navLinks = [
     { href: "/", label: "Arena", icon: Shield },
-    { href: "/play", label: "Play Live", icon: Gamepad2 },
-    { href: "/byte", label: "Byte Manifest", icon: Radio },
+    { href: "/play", label: "Jugar", icon: Gamepad2 },
+    { href: "/byte", label: "Byte Arena", icon: Radio },
   ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#06070c]/85 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
+    <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#06070c]/90 backdrop-blur-md">
+      <div className="venezuela-accent w-full opacity-80" />
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-4">
         <Link href="/" className="flex items-center gap-2.5 group">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-400/40 bg-emerald-500/10 text-emerald-400 transition group-hover:border-emerald-400">
             <Cpu className="h-5 w-5" />
           </div>
           <div>
-            <span className="bg-gradient-to-r from-emerald-400 via-cyan-300 to-purple-400 bg-clip-text text-lg font-black tracking-wider text-transparent">
+            <span className="game-title whitespace-nowrap text-lg">
               SOL BREACH
             </span>
-            <span className="ml-2 hidden rounded border border-purple-500/40 bg-purple-500/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-purple-300 sm:inline-block">
-              Devnet
+            <span className="ml-2 hidden rounded border border-amber-400/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-amber-300 sm:inline-block">
+              Caracas 2099
             </span>
           </div>
         </Link>
@@ -41,6 +42,8 @@ export function Navbar() {
               <Link
                 key={item.href}
                 href={item.href}
+                aria-label={item.label}
+                aria-current={active ? "page" : undefined}
                 className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition ${
                   active
                     ? "border border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
@@ -54,7 +57,7 @@ export function Navbar() {
           })}
         </nav>
 
-        <div className="flex items-center gap-2">
+        {pathname !== "/play" && <div className="flex shrink-0 items-center gap-2">
           {connected && publicKey ? (
             <button
               onClick={disconnect}
@@ -78,12 +81,12 @@ export function Navbar() {
               className="flex items-center gap-1.5 rounded-lg border border-purple-500/50 bg-purple-600/20 px-3 py-1.5 text-xs font-semibold text-purple-200 transition hover:bg-purple-600/35 disabled:opacity-50"
             >
               <Wallet className="h-3.5 w-3.5" />
-              <span>{connecting ? "Connecting..." : "Connect Wallet"}</span>
+              <span>{connecting ? "Conectando…" : "Billetera"}</span>
             </button>
           )}
-        </div>
+        </div>}
       </div>
-      {error && (
+      {pathname !== "/play" && error && (
         <div className="border-t border-amber-500/30 bg-amber-500/10 px-4 py-1.5 text-center text-xs text-amber-200">
           {error}
         </div>

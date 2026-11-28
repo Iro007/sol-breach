@@ -85,17 +85,20 @@ export default function WatchRunPage() {
     <div className="min-h-screen bg-[#06070c] cyber-grid-bg p-3 sm:p-5">
       <div className="mx-auto max-w-4xl space-y-3">
         {/* Compact Stream Header */}
-        <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-[#0b0e17]/95 px-4 py-2.5">
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-400" />
-            <span className="font-black tracking-wider text-white">
-              SOL BREACH
-            </span>
-            <span className="rounded border border-purple-500/40 bg-purple-500/15 px-2 py-0.5 font-mono text-[10px] uppercase text-purple-300">
-              {data.isAiAgent ? "BYTE LIVE FEED" : "SPECTATOR"}
-            </span>
+        <div className="overflow-hidden rounded-xl border border-[#6a5343] bg-[#14131a]">
+          <div className="venezuela-accent w-full opacity-80" />
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-400" />
+              <span className="game-title text-lg">
+                SOL BREACH · CARACAS 2099
+              </span>
+              <span className="rounded border border-purple-500/40 bg-purple-500/15 px-2 py-0.5 font-mono text-[10px] uppercase text-purple-300">
+                {state.phase === "finished" ? "RUN COMPLETE" : data.isAiAgent ? "BYTE LIVE" : "SPECTATOR"}
+              </span>
+            </div>
+            <span className="font-mono text-xs text-slate-500">{data.id}</span>
           </div>
-          <span className="font-mono text-xs text-slate-500">{data.id}</span>
         </div>
 
         {/* Dramatic Decision / Outcome Banner */}
@@ -146,7 +149,7 @@ export default function WatchRunPage() {
         )}
 
         <div className="grid gap-4 md:grid-cols-[1.25fr_1fr]">
-          <ArenaBoard state={state} compact />
+          <ArenaBoard state={state} compact defaultMode="2d" />
           <RunHud
             state={state}
             startTxSig={data.startTxSig}

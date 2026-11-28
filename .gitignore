@@ -14,6 +14,7 @@ next-env.d.ts
 .env
 .env*.local
 .dev-runs.json
+/artifacts/
 
 # Anchor / Rust
 target/

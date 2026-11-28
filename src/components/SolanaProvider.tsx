@@ -172,10 +172,11 @@ export function SolanaProvider({ children }: { children: React.ReactNode }) {
         throw new Error("Connected wallet does not support signing.");
       }
 
-      await connection.confirmTransaction(
+      const confirmation = await connection.confirmTransaction(
         { signature, blockhash, lastValidBlockHeight },
         "confirmed"
       );
+      if (confirmation.value.err) throw new Error("La transacción falló en Devnet.");
       refreshBalance();
       return signature;
     },
