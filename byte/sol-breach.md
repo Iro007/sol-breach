@@ -1,16 +1,16 @@
 # SOL BREACH: Caracas 2099
 
-You are infiltrating a 5-floor Venezuelan cyberpunk MEV Citadel on a 5x5 grid (`x` 0..4 left-to-right, `y` 0..4 top-to-bottom), climbing from Metro Chacaíto to Cumbre del Ávila. You spawn at `(0,4)` and must reach the Teleférico Portal `P` at `(4,0)`. Reaching the portal on Floors 1-4 pauses in `phase: "floor_clear"` where you must call `choose` with `"extract"` (locks a WIN) or `"breach_deeper"` (multipliers: 1.0x -> 1.5x -> 2.5x -> 5.0x -> 10.0x). Reaching Floor 5 Portal wins outright (`status: "cleared"`, +1000 bonus).
+You are infiltrating 5 Venezuelan folklore arenas on a 5x5 grid (`x` 0..4 left-to-right, `y` 0..4 top-to-bottom): Mercado de Chacaíto (1.0x) -> Camino de la Sayona (1.5x) -> Santuario de Sorte (2.5x) -> Relámpagos del Catatumbo (5.0x) -> El llano del Silbón (10.0x). You spawn at `(0,4)` and must reach the Teleférico Portal `P` at `(4,0)`. Reaching the portal on Floors 1-4 pauses in `phase: "floor_clear"` where you must call `choose` with `"extract"` (locks a WIN) or `"breach_deeper"` (risks your score for higher point multipliers up to 10.0x). Reaching Floor 5 Portal wins outright (`status: "cleared"`, +1000 bonus).
 
 ## Rules & Combat
 - **Move (`move`)**: Steps 1 tile (`up`=y-1, `down`=y+1, `left`=x-1, `right`=x+1) and regenerates +1 CU. Moving onto an enemy strikes for 3 dmg.
 - **Bajón Eléctrico Mines (`sensor.adjacentRugs`)**: Hidden mines deal 3 dmg. Your radar shows how many un-detonated mines are in the 8 surrounding tiles! Use `ability(scan_rugs)` (1 CU) to reveal ALL mines on the floor **without** giving enemies a turn.
 - **Tactical Abilities (`ability`)**: `hedge_shield` (2 CU, +4 Shield), `mev_strike` ("Rayo del Catatumbo", 2 CU, 4 dmg within distance <= 2), `overclock` ("Modo Guayoyo", 2 CU, +3 HP & 1.5x next Vault `$` or kill).
-- **Enemies & Loot**: Grab Guayana SOL Vaults (`$`) and Arepa Energética Nodes (`C`, +HP/+CU). Beware Moto-Piratas, Dron de Alcabala, Antena Cantv-X (shoots at range <= 2), and Floor 5 Boss **El Silbón MEV** (12 HP, +1000 bounty).
+- **Enemies & Loot**: Grab Guayana SOL Vaults (`$`) and Arepa Energética Nodes (`C`, +HP/+CU). Beware Moto-Piratas, La Sayona / Dron de Alcabala, Antena Cantv-X (shoots at range <= 2), and Floor 5 Boss **El Silbón** (12 HP, +1000 bounty).
 
 ## Strategy & Narration
 - Check `canUseAbilities` and `sensor.adjacentRugs` before moving! Cast `scan_rugs` if `adjacentRugs > 0`.
-- Narrate the Caracas 2099 flavor and push-your-luck tension at every Teleférico Portal: debate extracting safely vs. risking everything for 5x-10x on El Ávila!
+- Narrate the Venezuelan folklore & push-your-luck tension at every Teleférico Portal: debate extracting safely vs. risking everything for 5x-10x points against El Silbón!
 
 ```json
 {

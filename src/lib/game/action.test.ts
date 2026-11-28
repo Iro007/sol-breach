@@ -18,6 +18,27 @@ test("fixed steps reproduce a seeded run", () => {
   assert.equal(runA.step, 210);
   assert.deepEqual(runA, runB);
   assert.notDeepEqual(startRun(1811).enemies, startRun(1812).enemies);
+  assert.equal(runA.enemies[0]?.maxHp, 3);
+});
+
+test("combat triggers enemy hitFlash and player hurtFlash cleanly", () => {
+  const run = startRun(7);
+  run.enemies = [run.enemies[0]];
+  const foe = run.enemies[0];
+  foe.x = run.player.x;
+  foe.y = run.player.y - 60;
+  tick(run, { move: { x: 0, y: -1 }, fire: true, dodge: false }, step);
+  assert.ok(run.muzzleFlash > 0);
+  for (let i = 0; i < 12 && foe.hitFlash === 0; i++) {
+    tick(run, idle, step);
+  }
+  assert.ok(foe.hitFlash > 0 || foe.hp < foe.maxHp);
+
+  foe.windup = step;
+  foe.target = { ...run.player };
+  run.room = 1;
+  tick(run, idle, step);
+  assert.ok(run.hurtFlash > 0);
 });
 
 test("the rider telegraphs before it charges and an invulnerable dash avoids damage", () => {

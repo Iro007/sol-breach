@@ -48,7 +48,13 @@ export function RunHud({ state, startTxSig, settleTxSig }: RunHudProps) {
           </div>
         </div>
 
-        <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-800/80 pt-3 text-center">
+        <div className="mt-3 grid grid-cols-4 gap-2 border-t border-slate-800/80 pt-3 text-center">
+          <div>
+            <div className="text-[10px] uppercase text-slate-500">Piso</div>
+            <div className="font-mono text-xs font-bold text-purple-300">
+              {state.floor}/{state.maxFloor} · {state.multiplier}×
+            </div>
+          </div>
           <div>
             <div className="text-[10px] uppercase text-slate-500">Estado</div>
             <div
@@ -155,16 +161,42 @@ export function RunHud({ state, startTxSig, settleTxSig }: RunHudProps) {
           <span>Bajones ocultos: {state.sensor.hiddenRugsRemaining}</span>
         </div>
 
-        {txToDisplay && (
-          <a
-            href={getExplorerTxUrl(txToDisplay)}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-2.5 flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 font-mono text-[11px] text-emerald-300 hover:bg-emerald-500/20"
-          >
-            <span>Verificado en Solana Devnet</span>
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
+        {(startTxSig || settleTxSig || txToDisplay) && (
+          <div className="mt-2.5 flex flex-col gap-1.5">
+            {startTxSig && (
+              <a
+                href={getExplorerTxUrl(startTxSig)}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center justify-between rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1.5 font-mono text-[11px] text-cyan-200 hover:bg-cyan-500/20"
+              >
+                <span>Inicio en Solana Devnet ({startTxSig.slice(0, 6)}…)</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            )}
+            {settleTxSig && (
+              <a
+                href={getExplorerTxUrl(settleTxSig)}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 font-mono text-[11px] text-emerald-300 hover:bg-emerald-500/20"
+              >
+                <span>Liquidación en Devnet ({settleTxSig.slice(0, 6)}…)</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            )}
+            {!startTxSig && !settleTxSig && txToDisplay && (
+              <a
+                href={getExplorerTxUrl(txToDisplay)}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 font-mono text-[11px] text-emerald-300 hover:bg-emerald-500/20"
+              >
+                <span>Verificado en Solana Devnet</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            )}
+          </div>
         )}
       </div>
     </div>

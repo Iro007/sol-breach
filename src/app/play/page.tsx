@@ -30,6 +30,7 @@ export default function PlayPage() {
   const dodge = useRef(false);
   const [angled, setAngled] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [volume, setVolume] = useState(0.75);
   const [motionSetting, setMotionSetting] = useState<boolean | null>(null);
   const [systemReduced, setSystemReduced] = useState(false);
   const [help, setHelp] = useState(false);
@@ -83,10 +84,10 @@ export default function PlayPage() {
           dodge.current = false;
           accumulator -= dt;
         }
-        if (active.whistle !== whistle) playSfx("whistle", !muted);
-        if (active.hp < hp) playSfx(active.hp <= 0 ? "dead" : "hit", !muted);
-        if (active.impact > impact) playSfx("scan", !muted);
-        if (phase === "fight" && (active.phase === "choice" || active.phase === "won")) playSfx("clear", !muted);
+        if (active.whistle !== whistle) playSfx("whistle", !muted, volume);
+        if (active.hp < hp) playSfx(active.hp <= 0 ? "dead" : "hit", !muted, volume);
+        if (active.impact > impact) playSfx("scan", !muted, volume);
+        if (phase === "fight" && (active.phase === "choice" || active.phase === "won")) playSfx("clear", !muted, volume);
         const next = statusOf(active);
         const signature = JSON.stringify(next);
         if (signature !== published) {
@@ -111,7 +112,7 @@ export default function PlayPage() {
       document.removeEventListener("visibilitychange", clear);
       clear();
     };
-  }, [angled, help, muted, reducedMotion]);
+  }, [angled, help, muted, reducedMotion, volume]);
 
   const start = () => {
     run.current = startRun();
@@ -119,14 +120,14 @@ export default function PlayPage() {
     pointer.current.down = false;
     dodge.current = false;
     setStatus(statusOf(run.current));
-    playSfx("shield", !muted);
+    playSfx("shield", !muted, volume);
     canvas.current?.focus();
   };
   const choose = (deeper: boolean) => {
     if (!run.current) return;
     choosePath(run.current, deeper);
     setStatus(statusOf(run.current));
-    playSfx(deeper ? "shield" : "extract", !muted);
+    playSfx(deeper ? "shield" : "extract", !muted, volume);
     if (deeper) canvas.current?.focus();
   };
 
@@ -143,10 +144,21 @@ export default function PlayPage() {
             <p className="game-kicker">{room.region} · {roomIndex + 1}/{rooms.length}</p>
             <h1 className="game-title text-3xl sm:text-5xl">{room.name}</h1>
           </div>
-          <div className="flex flex-wrap gap-2" aria-label="Opciones de partida">
+          <div className="flex flex-wrap items-center gap-2" aria-label="Opciones de partida">
             <button className={button} aria-pressed={!angled} onClick={() => { setAngled(false); canvas.current?.focus(); }}>Cenital</button>
             <button className={button} aria-pressed={angled} onClick={() => { setAngled(true); canvas.current?.focus(); }}>Isométrica</button>
-            <button className={button} aria-label={muted ? "Activar sonido" : "Silenciar"} aria-pressed={muted} onClick={() => setMuted(!muted)}>{muted ? <VolumeX size={16} /> : <AudioLines size={16} />}</button>
+            <div className="flex items-center gap-1.5 rounded-[0.4rem] border border-[#f0d7a436] bg-[#191920] px-2">
+              <button className="p-1 text-[#eee3cc]" aria-label={muted ? "Activar sonido" : "Silenciar"} aria-pressed={muted} onClick={() => setMuted(!muted)}>{muted ? <VolumeX size={16} /> : <AudioLines size={16} />}</button>
+              <input type="range" min={0} max={1} step={0.05} value={muted ? 0 : volume}
+                aria-label="Volumen"
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  setVolume(v);
+                  if (v > 0 && muted) setMuted(false);
+                }}
+                className="h-1.5 w-14 accent-[#ffca87] cursor-pointer"
+              />
+            </div>
             <button className={button} aria-label="Ayuda y accesibilidad" aria-expanded={help} onClick={() => setHelp(!help)}><CircleHelp size={16} /></button>
           </div>
         </div>
@@ -200,16 +212,34 @@ export default function PlayPage() {
                     </div>
                   </>
                 ) : status?.phase === "choice" ? (
-                  <>
-                    <p className="text-xs text-slate-100 sm:text-sm">
-                      {status.score} pts en riesgo · {status.hp}/{MAX_HP} de vida. {nextRoom.name} da {nextRoom.multiplier}× puntos.
-                      {roomIndex === 2 && " María Lionza te ofrece una bendición: +2 de vida y disparos más rápidos si sigues."}
-                    </p>
-                    <div className="flex flex-wrap justify-center gap-2">
-                      <button className={button} onClick={() => choose(false)}>Extraer</button>
-                      <button className={button} onClick={() => choose(true)}>Seguir · {nextRoom.multiplier}×</button>
+                  <div className="space-y-3 rounded-xl border border-[#f0d7a444] bg-[#14131aeb] p-4 text-left shadow-2xl">
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={`/art/${ARENA_ART[roomIndex + 1]}.webp`}
+                        alt={nextRoom.name}
+                        className="h-16 w-20 shrink-0 rounded-lg border border-[#f0d7a455] object-cover"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-amber-300">
+                          Próximo destino · {nextRoom.region}
+                        </p>
+                        <p className="text-base font-bold text-[#fff2cf] sm:text-lg">
+                          {nextRoom.name} ({nextRoom.multiplier}× pts)
+                        </p>
+                        <p className="text-xs text-slate-300">
+                          Enemigo: <strong className="text-white">{nextRoom.enemy}</strong> · Vida {status.hp}/{MAX_HP}
+                        </p>
+                      </div>
                     </div>
-                  </>
+                    <p className="text-xs leading-relaxed text-slate-200 sm:text-sm">
+                      Tienes <strong className="text-amber-300">{status.score} pts en riesgo</strong>. Al extraer los aseguras ahora; si pierdes en el siguiente sector, pierdes el botín.
+                      {roomIndex === 2 && " María Lionza te ofrece su bendición al seguir desde Sorte: +2 de vida y disparo más rápido."}
+                    </p>
+                    <div className="flex flex-wrap justify-center gap-2 pt-1">
+                      <button className={button} onClick={() => choose(false)}>Extraer ({status.score} pts)</button>
+                      <button className="game-cta" onClick={() => choose(true)}>Seguir · {nextRoom.multiplier}× <ArrowRight size={15} /></button>
+                    </div>
+                  </div>
                 ) : (
                   <>
                     {status?.phase === "won" && <p className="text-sm text-amber-200">{status.score} puntos extraídos</p>}

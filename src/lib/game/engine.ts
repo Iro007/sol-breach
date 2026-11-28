@@ -18,11 +18,11 @@ export const MAX_FLOOR = 5;
 export const MAX_TURNS = 120;
 export const FLOOR_MULTIPLIERS = [1.0, 1.5, 2.5, 5.0, 10.0] as const;
 export const FLOOR_NAMES = [
-  "Metro Chacaíto",
-  "Bulevar Sabana Grande",
-  "Torres Parque Central",
-  "Torre de David Cyber-Vault",
-  "Cumbre del Ávila · Salto Ángel",
+  "Mercado de Chacaíto",
+  "Camino de la Sayona",
+  "Santuario de Sorte",
+  "Relámpagos del Catatumbo",
+  "El llano del Silbón",
 ] as const;
 
 export function getFloorName(floor: number): string {

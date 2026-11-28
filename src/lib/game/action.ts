@@ -14,7 +14,7 @@ export const rooms = [
 
 export type Point = { x: number; y: number };
 export type Fighter = Point & {
-  hp: number; cooldown: number; windup: number; target: Point; charge: Point; charging: number;
+  hp: number; maxHp: number; cooldown: number; windup: number; hitFlash: number; target: Point; charge: Point; charging: number;
 };
 type Shot = Point & { vx: number; vy: number; life: number };
 export type Input = { move: Point; aim?: Point; fire: boolean; dodge: boolean };
@@ -23,6 +23,8 @@ export type Run = {
   player: Point; facing: Point; hp: number; invulnerable: number; dodge: number; shot: number;
   enemies: Fighter[]; shots: Shot[]; time: number; blessing: boolean; whistle: number;
   seed: number; randomState: number; step: number; impact: number; lightning: number;
+  hurtFlash: number; muzzleFlash: number; lastStrike: Point | null;
+  dashTrail: Array<{ x: number; y: number; alpha: number }>;
 };
 
 export function attackRadius(room: number, enemy: Fighter) {
@@ -42,16 +44,21 @@ function random(run: Run) {
 
 function spawn(run: Run): Fighter[] {
   const count = [3, 1, 3, 3, 1][run.room];
-  return Array.from({ length: count }, (_, index) => ({
-    x: 140 + (index + 1) * (440 / (count + 1)) + (random(run) - 0.5) * 60,
-    y: 99 + random(run) * 72,
-    hp: [3, 11, 4, 5, 26][run.room],
-    cooldown: 1.3 + index * 0.26,
-    windup: 0,
-    target: { x: 0, y: 0 },
-    charge: { x: 0, y: 0 },
-    charging: 0,
-  }));
+  return Array.from({ length: count }, (_, index) => {
+    const hp = [3, 11, 4, 5, 26][run.room];
+    return {
+      x: 140 + (index + 1) * (440 / (count + 1)) + (random(run) - 0.5) * 60,
+      y: 99 + random(run) * 72,
+      hp,
+      maxHp: hp,
+      cooldown: 1.3 + index * 0.26,
+      windup: 0,
+      hitFlash: 0,
+      target: { x: 0, y: 0 },
+      charge: { x: 0, y: 0 },
+      charging: 0,
+    };
+  });
 }
 
 export function startRun(seed = Math.floor(Math.random() * 0x100000000)): Run {
@@ -60,6 +67,7 @@ export function startRun(seed = Math.floor(Math.random() * 0x100000000)): Run {
     facing: { x: 0, y: -1 }, hp: MAX_HP, invulnerable: 0, dodge: 0, shot: 0,
     enemies: [], shots: [], time: 0, blessing: false, whistle: 0,
     seed: seed >>> 0, randomState: seed >>> 0, step: 0, impact: 0, lightning: 0,
+    hurtFlash: 0, muzzleFlash: 0, lastStrike: null, dashTrail: [],
   };
   run.enemies = spawn(run);
   return run;
@@ -84,6 +92,10 @@ export function choosePath(run: Run, deeper: boolean) {
   run.shot = 0;
   run.impact = 0;
   run.lightning = 0;
+  run.hurtFlash = 0;
+  run.muzzleFlash = 0;
+  run.lastStrike = null;
+  run.dashTrail = [];
   run.phase = "fight";
 }
 
@@ -105,6 +117,7 @@ function hurt(run: Run) {
   if (run.invulnerable > 0) return;
   run.hp--;
   run.invulnerable = 0.9;
+  run.hurtFlash = 0.22;
 }
 
 export function tick(run: Run, input: Input, elapsed: number) {
@@ -114,9 +127,13 @@ export function tick(run: Run, input: Input, elapsed: number) {
   run.step++;
   run.impact = Math.max(0, run.impact - dt);
   run.lightning = Math.max(0, run.lightning - dt);
+  run.hurtFlash = Math.max(0, run.hurtFlash - dt);
+  run.muzzleFlash = Math.max(0, run.muzzleFlash - dt);
   run.dodge = Math.max(0, run.dodge - dt);
   run.shot = Math.max(0, run.shot - dt);
   run.invulnerable = Math.max(0, run.invulnerable - dt);
+  for (const trail of run.dashTrail) trail.alpha -= dt * 4;
+  run.dashTrail = run.dashTrail.filter((trail) => trail.alpha > 0.04);
 
   const direction = unit(input.move.x, input.move.y);
   if (direction.x || direction.y) run.facing = direction;
@@ -125,12 +142,16 @@ export function tick(run: Run, input: Input, elapsed: number) {
     run.invulnerable = Math.max(run.invulnerable, 0.23);
   }
   const dashing = run.dodge > 0.64;
+  if (dashing && run.step % 2 === 0) {
+    run.dashTrail.push({ x: run.player.x, y: run.player.y, alpha: 0.72 });
+  }
   move(run.player, dashing ? run.facing : direction, dt * (dashing ? 610 : 238));
 
   if (input.fire && run.shot === 0) {
     const aim = input.aim ? unit(input.aim.x - run.player.x, input.aim.y - run.player.y) : run.facing;
     if (aim.x || aim.y) {
       run.shot = run.blessing ? 0.15 : 0.21;
+      run.muzzleFlash = 0.08;
       run.shots.push({ ...run.player, vx: aim.x * 520, vy: aim.y * 520, life: 0.95 });
     }
   }
@@ -148,6 +169,7 @@ export function tick(run: Run, input: Input, elapsed: number) {
     const enemy = run.enemies.find((target) => target.hp > 0 && distance(shot, target) < (run.room === 4 ? 25 : 17));
     if (enemy) {
       enemy.hp--;
+      enemy.hitFlash = 0.14;
       run.impact = 0.1;
       shot.life = 0;
       if (!enemy.hp) run.score += 100 * rooms[run.room].multiplier;
@@ -157,6 +179,7 @@ export function tick(run: Run, input: Input, elapsed: number) {
 
   for (const enemy of run.enemies) {
     if (enemy.hp <= 0) continue;
+    enemy.hitFlash = Math.max(0, enemy.hitFlash - dt);
     if (enemy.charging > 0) {
       enemy.charging -= dt;
       move(enemy, enemy.charge, dt * 415);
@@ -170,7 +193,10 @@ export function tick(run: Run, input: Input, elapsed: number) {
           enemy.charging = 0.36;
           enemy.charge = unit(enemy.target.x - enemy.x, enemy.target.y - enemy.y);
         } else {
-          if (run.room === 3) run.lightning = 0.17;
+          if (run.room === 3) {
+            run.lightning = 0.17;
+            run.lastStrike = { ...enemy.target };
+          }
           if (distance(enemy.target, run.player) < attackRadius(run.room, enemy)) hurt(run);
         }
       }

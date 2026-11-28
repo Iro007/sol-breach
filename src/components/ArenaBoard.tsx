@@ -56,14 +56,14 @@ function AvilaSkylineBanner({
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-amber-300/90">
-            CARACAS 2099 · SECTOR {floor}/{5}
+            CARACAS 2099 · ARENA {floor}/{5}
           </div>
           <div className="text-sm font-black tracking-wide text-white sm:text-base">
             {floorName}
           </div>
         </div>
         <span className="rounded-lg border border-purple-400/50 bg-purple-500/20 px-2.5 py-1 font-mono text-xs font-black text-purple-200 shadow">
-          {multiplier.toFixed(1)}x LOOT
+          {multiplier}× PTS
         </span>
       </div>
     </div>
@@ -73,12 +73,12 @@ function AvilaSkylineBanner({
 function RunnerSprite({ overclocked }: { overclocked: boolean }) {
   return (
     <div className="relative flex flex-col items-center">
-      <svg viewBox="0 0 36 36" className="h-7 w-7 sm:h-8 sm:w-8" aria-hidden="true">
-        <circle cx="18" cy="18" r="14" fill="#064e3b" stroke="#14f195" strokeWidth="2" />
-        <path d="M10 15 L26 15 L24 21 L12 21 Z" fill="#00d4ff" />
-        <path d="M12 25 C14 23, 22 23, 24 25" stroke="#facc15" strokeWidth="2" fill="none" strokeLinecap="round" />
-      </svg>
-      <span className="mt-0.5 text-[9px] font-black tracking-wider text-emerald-300">
+      <img
+        src="/art/runner.webp"
+        alt="Runner"
+        className="h-8 w-8 object-contain drop-shadow-[0_3px_6px_rgba(0,0,0,0.85)] sm:h-10 sm:w-10"
+      />
+      <span className="mt-0.5 rounded bg-black/60 px-1 text-[8px] font-black tracking-wider text-emerald-300">
         TÚ
       </span>
       {overclocked && (
@@ -92,49 +92,49 @@ function RunnerSprite({ overclocked }: { overclocked: boolean }) {
 
 function SentinelSprite({
   type,
+  floor,
   hp,
   maxHp,
 }: {
   type: string;
+  floor: number;
   hp: number;
   maxHp: number;
 }) {
   const isBoss = type === "mev_whale_boss";
+  const spriteFile = isBoss
+    ? "whistler"
+    : floor === 2 && type === "liquidation_drone"
+      ? "ghost"
+      : type === "validator_turret"
+        ? "sentry"
+        : type === "liquidation_drone"
+          ? "guardian"
+          : "rider";
+
   const label = isBoss
     ? "EL SILBÓN"
-    : type === "validator_turret"
-      ? "CANTV-X"
-      : type === "liquidation_drone"
-        ? "ALCABALA"
-        : "MOTO-BOT";
+    : floor === 2 && type === "liquidation_drone"
+      ? "SAYONA"
+      : type === "validator_turret"
+        ? "CANTV-X"
+        : type === "liquidation_drone"
+          ? "ALCABALA"
+          : "MOTO-BOT";
 
   return (
     <div className="flex flex-col items-center text-center">
-      {isBoss ? (
-        <svg viewBox="0 0 36 36" className="h-8 w-8" aria-hidden="true">
-          {/* Sombrero llanero cibernético */}
-          <ellipse cx="18" cy="14" rx="14" ry="4" fill="#d946ef" opacity="0.9" />
-          <path d="M11 13 L14 6 L22 6 L25 13 Z" fill="#a21caf" stroke="#f0abfc" strokeWidth="1.2" />
-          <circle cx="15" cy="19" r="2" fill="#facc15" />
-          <circle cx="21" cy="19" r="2" fill="#facc15" />
-          <path d="M13 24 L23 24 L20 30 L16 30 Z" fill="#f43f5e" />
-        </svg>
-      ) : type === "validator_turret" ? (
-        <svg viewBox="0 0 36 36" className="h-7 w-7" aria-hidden="true">
-          <path d="M18 6 L28 28 L8 28 Z" fill="#7c2d12" stroke="#fb923c" strokeWidth="1.8" />
-          <circle cx="18" cy="16" r="3" fill="#fde047" />
-        </svg>
-      ) : (
-        <svg viewBox="0 0 36 36" className="h-7 w-7" aria-hidden="true">
-          <rect x="8" y="10" width="20" height="15" rx="4" fill="#881337" stroke="#fb7185" strokeWidth="1.8" />
-          <circle cx="14" cy="17" r="2" fill="#facc15" />
-          <circle cx="22" cy="17" r="2" fill="#facc15" />
-        </svg>
-      )}
+      <img
+        src={`/art/${spriteFile}.webp`}
+        alt={label}
+        className={`object-contain drop-shadow-[0_3px_6px_rgba(0,0,0,0.85)] ${
+          isBoss ? "h-9 w-9 sm:h-11 sm:w-11" : "h-7 w-7 sm:h-9 sm:w-9"
+        }`}
+      />
       <span className="mt-0.5 text-[8px] font-black leading-none text-rose-200">
         {label}
       </span>
-      <span className="mt-0.5 rounded bg-black/65 px-1 font-mono text-[9px] text-rose-300">
+      <span className="mt-0.5 rounded bg-black/75 px-1 font-mono text-[9px] text-rose-300">
         {hp}/{maxHp}
       </span>
     </div>
@@ -370,6 +370,7 @@ export function ArenaBoard({
                   {!isPlayer && sentinel && (
                     <SentinelSprite
                       type={sentinel.type}
+                      floor={state.floor}
                       hp={sentinel.hp}
                       maxHp={sentinel.maxHp}
                     />

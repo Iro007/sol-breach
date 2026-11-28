@@ -208,7 +208,7 @@ test("toByteState outputs valid Byte Arena snapshot without secrets", () => {
   const pub = toByteState(s0, { watchUrl: "https://example.com/watch/run_byte" });
   assert.equal(pub.gridAscii.length, 5);
   assert.equal(pub.maxFloor, 5);
-  assert.equal(pub.floorName, "Metro Chacaíto");
+  assert.equal(pub.floorName, "Mercado de Chacaíto");
   assert.equal(FLOOR_MULTIPLIERS[4], 10.0);
   assert.equal(typeof pub.sensor.adjacentRugs, "number");
   assert.ok(pub.availableActions.includes("move"));

@@ -43,10 +43,15 @@ export function isServerSettlementEnabled(): boolean {
 
 async function matchesReceipt(connection: Connection, signature: string, expected: TransactionInstruction) {
   if (!/^[1-9A-HJ-NP-Za-km-z]{85,88}$/.test(signature)) return false;
-  const transaction = await connection.getTransaction(signature, {
-    commitment: "confirmed",
-    maxSupportedTransactionVersion: 0,
-  });
+  let transaction: Awaited<ReturnType<Connection["getTransaction"]>> = null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    transaction = await connection.getTransaction(signature, {
+      commitment: "confirmed",
+      maxSupportedTransactionVersion: 0,
+    });
+    if (transaction) break;
+    await new Promise((resolve) => setTimeout(resolve, 900));
+  }
   if (!transaction?.meta || transaction.meta.err) return false;
   const message = transaction.transaction.message;
   const keys = message.getAccountKeys({ accountKeysFromLookups: transaction.meta.loadedAddresses });

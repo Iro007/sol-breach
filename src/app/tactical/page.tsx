@@ -57,6 +57,12 @@ export default function PlayPage() {
 
   const customProgramReady = isCustomProgramConfigured();
 
+  useEffect(() => {
+    if (connected && customProgramReady) {
+      setOnChainMode(true);
+    }
+  }, [connected, customProgramReady]);
+
   const handleStartRun = async () => {
     setError(null);
     setBusy(true);
@@ -307,7 +313,7 @@ export default function PlayPage() {
                   onChange={(e) => setOnChainMode(e.target.checked)}
                   className="rounded border-slate-700 bg-slate-900 accent-emerald-400"
                 />
-                Sign Devnet <code className="text-emerald-300">start_run</code>
+                Sign Devnet <code className="text-emerald-300">start_run</code> (entrada gratuita)
               </label>
             )}
           </div>
@@ -361,7 +367,7 @@ export default function PlayPage() {
               disabled={busy}
               className="inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-6 py-3 text-sm font-bold text-slate-950 hover:bg-emerald-300"
             >
-              <Play className="h-4 w-4" /> Iniciar Piso 1 · Metro Chacaíto
+              <Play className="h-4 w-4" /> Iniciar Piso 1 · Mercado de Chacaíto
             </button>
           </div>
         ) : (
@@ -418,7 +424,11 @@ export default function PlayPage() {
                           className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400 bg-emerald-500/20 px-4 py-2 text-xs font-bold text-emerald-200 hover:bg-emerald-500/30"
                         >
                           <ShieldCheck className="h-4 w-4" />
-                          {settling ? "Settling..." : "Settle Proof on Devnet"}
+                          {settling
+                            ? "Confirmando..."
+                            : pendingSettleTxSig
+                              ? "Reintentar confirmación (sin duplicar TX)"
+                              : "Liquidar prueba en Devnet"}
                         </button>
                       )}
                     <button
@@ -571,7 +581,7 @@ export default function PlayPage() {
                 </p>
                 <p>
                   • <strong className="text-slate-200">Modo Guayoyo (2 CU)</strong>
-                  : +3 HP y 1.5x puntos en tu próximo cofre o kill.
+                  : +3 HP y 1.5× multiplicador de puntos en tu próximo cofre o kill (hasta 10× en el Piso 5).
                 </p>
               </div>
             </div>

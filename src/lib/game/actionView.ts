@@ -61,11 +61,17 @@ export function paint(ctx: CanvasRenderingContext2D, run: Run, angled: boolean, 
     polygon(upper, top);
   };
 
+  ctx.save();
+  if (!reducedMotion && (run.impact > 0 || run.hurtFlash > 0)) {
+    const mag = run.hurtFlash > 0 ? 5.5 : 2.6;
+    ctx.translate(Math.sin(run.time * 130) * mag, Math.cos(run.time * 105) * mag * 0.7);
+  }
+
   const background = ctx.createRadialGradient(450, 280, 80, 450, 280, 490);
   background.addColorStop(0, room.floor);
   background.addColorStop(1, "#0c0d14");
   ctx.fillStyle = background;
-  ctx.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
+  ctx.fillRect(-10, -10, VIEW_WIDTH + 20, VIEW_HEIGHT + 20);
   const arena = arenas[run.room];
   const paintedArena = ready(arena);
   if (paintedArena && !angled) {
@@ -73,30 +79,30 @@ export function paint(ctx: CanvasRenderingContext2D, run: Run, angled: boolean, 
     ctx.fillStyle = "#09081220";
     ctx.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
   } else {
-  if (angled) polygon(quad(-7, -7, WIDTH + 14, HEIGHT + 14, -22), "#080a11");
-  polygon(quad(-5, -5, WIDTH + 10, HEIGHT + 10), room.color);
-  polygon(quad(0, 0, WIDTH, HEIGHT), room.floor);
-  polygon(quad(28, 28, WIDTH - 56, HEIGHT - 56), "#13182055");
+    if (angled) polygon(quad(-7, -7, WIDTH + 14, HEIGHT + 14, -22), "#080a11");
+    polygon(quad(-5, -5, WIDTH + 10, HEIGHT + 10), room.color);
+    polygon(quad(0, 0, WIDTH, HEIGHT), room.floor);
+    polygon(quad(28, 28, WIDTH - 56, HEIGHT - 56), "#13182055");
 
-  if (paintedArena && angled) {
-    ctx.save();
-    ctx.transform(1, -0.12, 0.23, 0.72, 39.4, 177.8);
-    ctx.drawImage(arena, 42, 104, 424, 356, 0, 0, WIDTH, HEIGHT);
-    ctx.fillStyle = "#09081226";
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
-    ctx.restore();
-  }
-  for (let i = 0; !paintedArena && i < 108; i++) {
-    const x = 22 + ((i * 173 + run.room * 71) % (WIDTH - 44));
-    const y = 22 + ((i * 137 + run.room * 47) % (HEIGHT - 44));
-    polygon(quad(x, y, 4 + i % 13, 2), i % 5 ? "#ffffff12" : "#00000030");
-  }
-  for (let x = 18; !paintedArena && x < WIDTH - 18; x += 62) {
-    slab(x, 4, 44, 20, angled ? 21 : 0, "#42434f");
-    slab(x, HEIGHT - 24, 44, 20, angled ? 11 : 0, "#363844");
-    const light = screen(x + 22, 14, angled ? 23 : 0);
-    ellipse(light.x, light.y, 5, 3, room.color);
-  }
+    if (paintedArena && angled) {
+      ctx.save();
+      ctx.transform(1, -0.12, 0.23, 0.72, 39.4, 177.8);
+      ctx.drawImage(arena, 42, 104, 424, 356, 0, 0, WIDTH, HEIGHT);
+      ctx.fillStyle = "#09081226";
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      ctx.restore();
+    }
+    for (let i = 0; !paintedArena && i < 108; i++) {
+      const x = 22 + ((i * 173 + run.room * 71) % (WIDTH - 44));
+      const y = 22 + ((i * 137 + run.room * 47) % (HEIGHT - 44));
+      polygon(quad(x, y, 4 + i % 13, 2), i % 5 ? "#ffffff12" : "#00000030");
+    }
+    for (let x = 18; !paintedArena && x < WIDTH - 18; x += 62) {
+      slab(x, 4, 44, 20, angled ? 21 : 0, "#42434f");
+      slab(x, HEIGHT - 24, 44, 20, angled ? 11 : 0, "#363844");
+      const light = screen(x + 22, 14, angled ? 23 : 0);
+      ellipse(light.x, light.y, 5, 3, room.color);
+    }
   }
 
   for (const enemy of run.enemies) {
@@ -141,49 +147,100 @@ export function paint(ctx: CanvasRenderingContext2D, run: Run, angled: boolean, 
     ctx.strokeStyle = run.room === 3 ? "#c4e1ff" : "#ffb291";
     ctx.lineWidth = 2;
     ctx.stroke();
+
+    if (run.room === 4) {
+      const origin = project(enemy, angled, 28);
+      const wave = ((1 - Math.min(1, enemy.windup)) * 46) + 14;
+      ctx.strokeStyle = enemy.hp <= 13 ? "#ff8b6a" : "#ffd39c";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(origin.x, origin.y, wave, wave * 0.68, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }
 
-  const actors = [...run.enemies.map(enemy => ({ ...enemy, player: false })), { ...run.player, player: true, windup: 0 }]
-    .sort((a, b) => project(a, angled).y - project(b, angled).y);
+  for (const ghostPos of run.dashTrail) {
+    const p = project(ghostPos, angled);
+    ellipse(p.x, p.y - 24, 14, 22, `rgba(91, 212, 175, ${ghostPos.alpha * 0.42})`);
+  }
+
+  const actors = [
+    ...run.enemies.map((enemy) => ({ ...enemy, player: false })),
+    { ...run.player, player: true, windup: 0, hitFlash: 0, hp: run.hp, maxHp: run.hp },
+  ].sort((a, b) => project(a, angled).y - project(b, angled).y);
 
   for (const actor of actors) {
     const { x, y } = project(actor, angled);
     const boss = !actor.player && (run.room === 1 || run.room === 4);
+    const enragedSilbon = !actor.player && run.room === 4 && actor.hp <= 13;
     const size = boss ? 1.32 : 1;
     const body = actor.player ? "#5bd4af" : room.color;
     ctx.save();
     ctx.translate(x, y);
+    if (!actor.player && actor.hitFlash > 0 && !reducedMotion) {
+      ctx.translate(Math.sin(run.time * 95) * 3.5, -2);
+    }
     ctx.scale(size, size);
     if (actor.player && run.invulnerable > 0) ctx.globalAlpha = reducedMotion ? 0.8 : 0.58 + 0.42 * Math.abs(Math.sin(run.time * 18));
     ellipse(0, 4, 18, angled ? 7 : 12, "#090a12aa");
+    if (enragedSilbon) {
+      ellipse(0, -18, 24, 30, "rgba(255, 86, 56, 0.28)");
+    }
     const sprite = sprites[actor.player ? 0 : run.room + 1];
     if (ready(sprite)) {
       const active = run.phase === "fight" && !reducedMotion;
-      const bob = active ? Math.sin(run.time * (actor.windup > 0 ? 19 : 12) + actor.x) * 2 : 0;
+      const bob = active ? Math.sin(run.time * (actor.windup > 0 ? 19 : 12) + actor.x) * 2.4 : 0;
       const width = actor.player ? 72 : boss ? 78 : 68;
       if (actor.player && run.facing.x < 0) ctx.scale(-1, 1);
-      if (actor.windup > 0) ctx.shadowColor = room.color;
-      ctx.shadowBlur = actor.windup > 0 ? 13 : 0;
+      if (!actor.player && actor.hitFlash > 0) {
+        ctx.shadowColor = "#ff4d5a";
+        ctx.shadowBlur = 18;
+      } else if (actor.windup > 0 || enragedSilbon) {
+        ctx.shadowColor = enragedSilbon ? "#ff6842" : room.color;
+        ctx.shadowBlur = 14;
+      }
       ctx.drawImage(sprite, -width / 2, 5 - width + bob, width, width);
+      if (!actor.player && actor.hitFlash > 0) {
+        ellipse(0, -width * 0.46, width * 0.3, width * 0.36, "rgba(255, 110, 110, 0.42)");
+      }
       ctx.restore();
-      continue;
-    }
-    polygon([{ x: -15, y: 3 }, { x: -9, y: -22 }, { x: 9, y: -22 }, { x: 16, y: 3 }], body);
-    polygon([{ x: 1, y: -22 }, { x: 9, y: -22 }, { x: 16, y: 3 }, { x: 5, y: 3 }], "#1c1a2e66");
-    ellipse(0, -23, 9, 10, boss ? "#e3bea7" : "#1a2030");
-    if (actor.player) {
-      ellipse(1, -23, 6, 2, "#ccfff6");
-    } else if (run.room === 4) {
-      ellipse(0, -30, 22, 5, "#bc9563");
-      polygon([{ x: -10, y: -31 }, { x: -6, y: -43 }, { x: 6, y: -43 }, { x: 10, y: -31 }], "#dcc08a");
-      ellipse(13, -3, 7, 10, "#9c734f");
-    } else if (run.room === 1) {
-      polygon([{ x: -12, y: -18 }, { x: -7, y: -33 }, { x: 8, y: -33 }, { x: 13, y: -17 }], "#fff0ec");
-      ellipse(0, -23, 5, 7, "#673751");
     } else {
-      ellipse(0, -24, 6, 2, room.color);
+      polygon([{ x: -15, y: 3 }, { x: -9, y: -22 }, { x: 9, y: -22 }, { x: 16, y: 3 }], body);
+      polygon([{ x: 1, y: -22 }, { x: 9, y: -22 }, { x: 16, y: 3 }, { x: 5, y: 3 }], "#1c1a2e66");
+      ellipse(0, -23, 9, 10, boss ? "#e3bea7" : "#1a2030");
+      if (actor.player) {
+        ellipse(1, -23, 6, 2, "#ccfff6");
+      } else if (run.room === 4) {
+        ellipse(0, -30, 22, 5, "#bc9563");
+        polygon([{ x: -10, y: -31 }, { x: -6, y: -43 }, { x: 6, y: -43 }, { x: 10, y: -31 }], "#dcc08a");
+        ellipse(13, -3, 7, 10, "#9c734f");
+      } else if (run.room === 1) {
+        polygon([{ x: -12, y: -18 }, { x: -7, y: -33 }, { x: 8, y: -33 }, { x: 13, y: -17 }], "#fff0ec");
+        ellipse(0, -23, 5, 7, "#673751");
+      } else {
+        ellipse(0, -24, 6, 2, room.color);
+      }
+      ctx.restore();
     }
-    ctx.restore();
+
+    if (!actor.player && !boss && actor.maxHp > 1 && actor.hp < actor.maxHp) {
+      const barW = 34;
+      const ratio = Math.max(0, actor.hp / actor.maxHp);
+      ctx.fillStyle = "#0b0b12cc";
+      ctx.fillRect(x - barW / 2, y - 72, barW, 5);
+      ctx.fillStyle = room.color;
+      ctx.fillRect(x - barW / 2, y - 72, barW * ratio, 5);
+    }
+  }
+
+  if (run.muzzleFlash > 0) {
+    const tip = project(
+      { x: run.player.x + run.facing.x * 18, y: run.player.y + run.facing.y * 18 },
+      angled,
+      14
+    );
+    ellipse(tip.x, tip.y, 11, 11, "rgba(125, 248, 203, 0.55)");
+    ellipse(tip.x, tip.y, 5, 5, "#ffffff");
   }
 
   for (const shot of run.shots) {
@@ -198,8 +255,56 @@ export function paint(ctx: CanvasRenderingContext2D, run: Run, angled: boolean, 
     ellipse(p.x, p.y, 5, 5, "#dbffba");
     ellipse(p.x, p.y, 2, 2, "#ffffff");
   }
+
+  if (run.lightning > 0 && run.lastStrike) {
+    const strikePt = project(run.lastStrike, angled);
+    ctx.strokeStyle = "#e0f2fe";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(strikePt.x - 16, 0);
+    ctx.lineTo(strikePt.x + 14, strikePt.y * 0.38);
+    ctx.lineTo(strikePt.x - 10, strikePt.y * 0.72);
+    ctx.lineTo(strikePt.x, strikePt.y);
+    ctx.stroke();
+  }
+
   if (run.lightning > 0 && !reducedMotion) {
     ctx.fillStyle = `rgba(158, 180, 255, ${run.lightning * 0.7})`;
     ctx.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
   }
+
+  if (run.hurtFlash > 0) {
+    ctx.strokeStyle = `rgba(248, 70, 82, ${Math.min(0.65, run.hurtFlash * (reducedMotion ? 1.5 : 2.6))})`;
+    ctx.lineWidth = 18;
+    ctx.strokeRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
+  }
+
+  // Boss HP bar for La Sayona (room 1) and El Silbón (room 4)
+  if ((run.room === 1 || run.room === 4) && run.enemies.length > 0 && run.phase === "fight") {
+    const boss = run.enemies[0];
+    const ratio = Math.max(0, boss.hp / boss.maxHp);
+    const barW = 280;
+    const barX = (VIEW_WIDTH - barW) / 2;
+    const enraged = run.room === 4 && boss.hp <= 13;
+    ctx.fillStyle = "#0a0a12d9";
+    ctx.fillRect(barX - 8, 12, barW + 16, 30);
+    ctx.strokeStyle = enraged ? "#ff6842" : room.color;
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(barX - 8, 12, barW + 16, 30);
+    ctx.fillStyle = "#ffe9d2";
+    ctx.font = "bold 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillText(
+      run.room === 4
+        ? `EL SILBÓN · ${enraged ? "FASE 2 ENFURECIDO" : "ACECHANDO"} (${boss.hp}/${boss.maxHp})`
+        : `LA SAYONA (${boss.hp}/${boss.maxHp})`,
+      barX,
+      24
+    );
+    ctx.fillStyle = "#261b29";
+    ctx.fillRect(barX, 29, barW, 7);
+    ctx.fillStyle = enraged ? "#ff5c40" : room.color;
+    ctx.fillRect(barX, 29, barW * ratio, 7);
+  }
+
+  ctx.restore();
 }
