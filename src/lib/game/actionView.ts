@@ -12,11 +12,11 @@ import {
   HEIGHT,
   NEXT_DOOR,
   rooms,
-  WALL,
   WIDTH,
+  type EnemyKind,
   type Fighter,
   type Obstacle,
-  type Point,
+  type ObstacleKind,
   type RelicId,
   type Run,
 } from "./action";
@@ -24,6 +24,55 @@ import {
 export const VIEW_WIDTH = WIDTH;
 export const VIEW_HEIGHT = HEIGHT;
 export const ARENA_ART = ["chacaito", "sayona", "sorte", "catatumbo", "silbon"];
+
+interface ArtBank {
+  arenas: HTMLImageElement[];
+  runner: HTMLImageElement;
+  enemies: Record<EnemyKind, HTMLImageElement>;
+  props: Record<ObstacleKind, HTMLImageElement>;
+  doorExtract: HTMLImageElement;
+  doorNext: HTMLImageElement;
+}
+
+let cachedBank: ArtBank | null = null;
+
+function img(name: string): HTMLImageElement {
+  const el = new Image();
+  el.src = `/art/${name}.webp`;
+  return el;
+}
+
+function getArt(): ArtBank | null {
+  if (typeof window === "undefined") return null;
+  if (!cachedBank) {
+    cachedBank = {
+      arenas: ARENA_ART.map(img),
+      runner: img("runner"),
+      enemies: {
+        rider: img("rider"),
+        buhonero: img("enemy-buhonero"),
+        sayona: img("ghost"),
+        guardian: img("guardian"),
+        wisp: img("enemy-anima"),
+        sentry: img("sentry"),
+        silbon: img("whistler"),
+      },
+      props: {
+        crate: img("prop-arepera"),
+        rock: img("prop-tepuy"),
+        candle: img("prop-altar-sorte"),
+        pylon: img("prop-palafito"),
+      },
+      doorExtract: img("prop-teleferico"),
+      doorNext: img("prop-portal-vzla"),
+    };
+  }
+  return cachedBank;
+}
+
+function ready(image: HTMLImageElement | undefined): image is HTMLImageElement {
+  return Boolean(image && image.complete && image.naturalWidth > 0);
+}
 
 function drawRoundRect(
   ctx: CanvasRenderingContext2D,
@@ -42,317 +91,217 @@ function drawRoundRect(
   ctx.closePath();
 }
 
-function drawRoomShell(ctx: CanvasRenderingContext2D, run: Run) {
+function drawRoomBackdrop(ctx: CanvasRenderingContext2D, run: Run, bank: ArtBank | null) {
   const room = rooms[run.room];
+  const arenaImg = bank?.arenas[run.room];
 
-  // Outer wall bevel (Isaac thick dungeon frame)
-  ctx.fillStyle = "#0e0c14";
-  ctx.fillRect(0, 0, WIDTH, HEIGHT);
-
-  ctx.fillStyle = room.wall;
-  ctx.fillRect(10, 10, WIDTH - 20, HEIGHT - 20);
-
-  // Subtle brick / plank wall texture lines
-  ctx.strokeStyle = "#00000038";
-  ctx.lineWidth = 2;
-  for (let x = 24; x < WIDTH - 24; x += 68) {
-    ctx.beginPath();
-    ctx.moveTo(x, 10);
-    ctx.lineTo(x, FLOOR_TOP);
-    ctx.moveTo(x + 24, FLOOR_BOTTOM);
-    ctx.lineTo(x + 24, HEIGHT - 10);
-    ctx.stroke();
-  }
-  for (let y = 24; y < HEIGHT - 24; y += 64) {
-    ctx.beginPath();
-    ctx.moveTo(10, y);
-    ctx.lineTo(FLOOR_LEFT, y);
-    ctx.moveTo(FLOOR_RIGHT, y + 18);
-    ctx.lineTo(WIDTH - 10, y + 18);
-    ctx.stroke();
-  }
-
-  // Inner wall bevel rim
-  ctx.strokeStyle = room.wallTrim + "55";
-  ctx.lineWidth = 3;
-  ctx.strokeRect(FLOOR_LEFT - 2, FLOOR_TOP - 2, FLOOR_RIGHT - FLOOR_LEFT + 4, FLOOR_BOTTOM - FLOOR_TOP + 4);
-
-  // Floor base + subtle checker tiles (handcrafted Isaac feel)
-  ctx.fillStyle = room.floor;
-  ctx.fillRect(FLOOR_LEFT, FLOOR_TOP, FLOOR_RIGHT - FLOOR_LEFT, FLOOR_BOTTOM - FLOOR_TOP);
-
-  const tileSize = 46;
-  ctx.fillStyle = room.floorAlt;
-  for (let y = FLOOR_TOP; y < FLOOR_BOTTOM; y += tileSize) {
-    for (let x = FLOOR_LEFT; x < FLOOR_RIGHT; x += tileSize) {
-      if (((Math.floor(x / tileSize) + Math.floor(y / tileSize)) & 1) === 0) {
-        ctx.fillRect(
-          x,
-          y,
-          Math.min(tileSize, FLOOR_RIGHT - x),
-          Math.min(tileSize, FLOOR_BOTTOM - y)
-        );
-      }
-    }
-  }
-
-  // Regional floor details (subtle, readable, never noisy)
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(FLOOR_LEFT, FLOOR_TOP, FLOOR_RIGHT - FLOOR_LEFT, FLOOR_BOTTOM - FLOOR_TOP);
-  ctx.clip();
-
-  if (run.room === 0) {
-    // Chacaíto warm market stall awning stripes on side edges + subtle tricolor line
-    ctx.fillStyle = "#facc1518";
-    ctx.fillRect(FLOOR_LEFT, FLOOR_TOP, 16, FLOOR_BOTTOM - FLOOR_TOP);
-    ctx.fillStyle = "#ef444418";
-    ctx.fillRect(FLOOR_RIGHT - 16, FLOOR_TOP, 16, FLOOR_BOTTOM - FLOOR_TOP);
-  } else if (run.room === 1) {
-    // Sayona eerie violet moon mist at top
-    const mist = ctx.createRadialGradient(WIDTH / 2, FLOOR_TOP + 20, 20, WIDTH / 2, FLOOR_TOP + 60, 290);
-    mist.addColorStop(0, "rgba(192, 132, 252, 0.16)");
-    mist.addColorStop(1, "rgba(192, 132, 252, 0)");
-    ctx.fillStyle = mist;
+  if (ready(arenaImg)) {
+    ctx.drawImage(arenaImg, 0, 0, WIDTH, HEIGHT);
+    // Soft darkening around the 76px outer wall perimeter so playable Isaac bounds & doors pop cleanly!
+    ctx.fillStyle = "rgba(8, 7, 14, 0.56)";
+    ctx.fillRect(0, 0, WIDTH, FLOOR_TOP);
+    ctx.fillRect(0, FLOOR_BOTTOM, WIDTH, HEIGHT - FLOOR_BOTTOM);
+    ctx.fillRect(0, FLOOR_TOP, FLOOR_LEFT, FLOOR_BOTTOM - FLOOR_TOP);
+    ctx.fillRect(FLOOR_RIGHT, FLOOR_TOP, WIDTH - FLOOR_RIGHT, FLOOR_BOTTOM - FLOOR_TOP);
+    // Slight readability glaze over playable floor
+    ctx.fillStyle = "rgba(8, 7, 14, 0.16)";
     ctx.fillRect(FLOOR_LEFT, FLOOR_TOP, FLOOR_RIGHT - FLOOR_LEFT, FLOOR_BOTTOM - FLOOR_TOP);
-  } else if (run.room === 2) {
-    // Sorte sacred green sanctuary circle in center
-    ctx.strokeStyle = "rgba(74, 222, 128, 0.22)";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(WIDTH / 2, HEIGHT / 2 + 8, 92, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(WIDTH / 2, HEIGHT / 2 + 8, 62, 0, Math.PI * 2);
-    ctx.stroke();
-  } else if (run.room === 3) {
-    // Catatumbo lake plank seams + electric water shimmer around edges
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.16)";
-    ctx.lineWidth = 2;
-    for (let y = FLOOR_TOP + 28; y < FLOOR_BOTTOM; y += 34) {
-      ctx.beginPath();
-      ctx.moveTo(FLOOR_LEFT, y);
-      ctx.lineTo(FLOOR_RIGHT, y);
-      ctx.stroke();
-    }
-  } else if (run.room === 4) {
-    // El Silbón cracked sunset llanos earth + tepuy emblem center
-    const glow = ctx.createRadialGradient(WIDTH / 2, HEIGHT / 2, 30, WIDTH / 2, HEIGHT / 2, 340);
-    glow.addColorStop(0, "rgba(251, 146, 60, 0.12)");
-    glow.addColorStop(1, "rgba(0, 0, 0, 0.22)");
-    ctx.fillStyle = glow;
+  } else {
+    ctx.fillStyle = room.wall;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.fillStyle = room.floor;
     ctx.fillRect(FLOOR_LEFT, FLOOR_TOP, FLOOR_RIGHT - FLOOR_LEFT, FLOOR_BOTTOM - FLOOR_TOP);
   }
 
-  // Subtle floor instruction chalk-drawing on Room 0 (authentic Isaac starting room touch!)
+  // Crisp Isaac playable room boundary border
+  ctx.strokeStyle = room.wallTrim + "66";
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(
+    FLOOR_LEFT,
+    FLOOR_TOP,
+    FLOOR_RIGHT - FLOOR_LEFT,
+    FLOOR_BOTTOM - FLOOR_TOP
+  );
+
+  // Subtle Venezuelan tricolor ribbon along very top edge
+  ctx.fillStyle = "#facc15";
+  ctx.fillRect(0, 0, WIDTH / 3, 3);
+  ctx.fillStyle = "#2563eb";
+  ctx.fillRect(WIDTH / 3, 0, WIDTH / 3, 3);
+  ctx.fillStyle = "#ef4444";
+  ctx.fillRect((WIDTH / 3) * 2, 0, WIDTH / 3, 3);
+
+  // Subtle floor instruction chalk-drawing on Room 0 (Mercado de Chacaíto)
   if (run.room === 0) {
-    ctx.fillStyle = "rgba(255, 242, 207, 0.14)";
-    ctx.font = "bold 12px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillStyle = "rgba(255, 245, 220, 0.24)";
+    ctx.font = "bold 11px ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.textAlign = "center";
-    ctx.fillText("WASD: MOVERSE   ·   FLECHAS / CLIC: DISPARAR   ·   SHIFT: ESQUIVAR", WIDTH / 2, FLOOR_BOTTOM - 22);
+    ctx.fillText(
+      "WASD: MOVERSE   ·   FLECHAS / CLIC: DISPARAR   ·   SHIFT: ESQUIVAR",
+      WIDTH / 2,
+      FLOOR_BOTTOM - 16
+    );
     ctx.textAlign = "start";
-  }
-
-  // Soft interior shadow along walls (depth!)
-  const topShadow = ctx.createLinearGradient(0, FLOOR_TOP, 0, FLOOR_TOP + 26);
-  topShadow.addColorStop(0, "rgba(0,0,0,0.48)");
-  topShadow.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = topShadow;
-  ctx.fillRect(FLOOR_LEFT, FLOOR_TOP, FLOOR_RIGHT - FLOOR_LEFT, 26);
-
-  ctx.restore();
-
-  // Corner torches / warm streetlamps
-  const corners: Point[] = [
-    { x: FLOOR_LEFT - 14, y: FLOOR_TOP - 14 },
-    { x: FLOOR_RIGHT + 14, y: FLOOR_TOP - 14 },
-    { x: FLOOR_LEFT - 14, y: FLOOR_BOTTOM + 14 },
-    { x: FLOOR_RIGHT + 14, y: FLOOR_BOTTOM + 14 },
-  ];
-  for (const c of corners) {
-    const pulse = 26 + Math.sin(run.time * 6 + c.x) * 4;
-    const lg = ctx.createRadialGradient(c.x, c.y, 2, c.x, c.y, pulse);
-    lg.addColorStop(0, room.color + "aa");
-    lg.addColorStop(1, room.color + "00");
-    ctx.fillStyle = lg;
-    ctx.beginPath();
-    ctx.arc(c.x, c.y, pulse, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#fff7ed";
-    ctx.beginPath();
-    ctx.arc(c.x, c.y, 4, 0, Math.PI * 2);
-    ctx.fill();
   }
 }
 
-function drawDoors(ctx: CanvasRenderingContext2D, run: Run) {
+function drawVenezuelanDoors(ctx: CanvasRenderingContext2D, run: Run, bank: ArtBank | null) {
+  if (run.room === rooms.length - 1) return;
   const open = run.phase === "choice";
   const nextRoom = rooms[run.room + 1];
 
-  const drawSingleDoor = (
+  const drawDoor = (
     cx: number,
+    sprite: HTMLImageElement | undefined,
     accent: string,
-    label: string,
-    sublabel: string,
-    isFinalRoom: boolean
+    title: string,
+    subtitle: string
   ) => {
-    if (isFinalRoom) return;
-    const x = cx - EXTRACT_DOOR.w / 2;
-    const y = 14;
-    const w = EXTRACT_DOOR.w;
-    const h = WALL - 12;
+    const dw = 96;
+    const dh = 92;
+    const dx = cx - dw / 2;
+    const dy = 2;
 
-    // Frame
-    ctx.fillStyle = "#16131f";
-    drawRoundRect(ctx, x - 6, y - 4, w + 12, h + 6, 10);
-    ctx.fill();
-    ctx.strokeStyle = open ? accent : "#475569";
-    ctx.lineWidth = open ? 3 : 2;
-    ctx.stroke();
-
-    // Opening
     if (open) {
-      const grad = ctx.createLinearGradient(cx, y, cx, y + h);
-      grad.addColorStop(0, accent);
-      grad.addColorStop(1, "#090812");
-      ctx.fillStyle = grad;
-      drawRoundRect(ctx, x, y + 4, w, h - 2, 6);
-      ctx.fill();
-
-      // Light cone onto floor!
-      const cone = ctx.createLinearGradient(cx, FLOOR_TOP, cx, FLOOR_TOP + 58);
-      cone.addColorStop(0, accent + "48");
+      // Glowing portal floor spill inviting player to walk through!
+      const cone = ctx.createLinearGradient(cx, FLOOR_TOP - 8, cx, FLOOR_TOP + 62);
+      cone.addColorStop(0, accent + "66");
       cone.addColorStop(1, accent + "00");
       ctx.fillStyle = cone;
       ctx.beginPath();
-      ctx.moveTo(x + 4, FLOOR_TOP);
-      ctx.lineTo(x + w - 4, FLOOR_TOP);
-      ctx.lineTo(x + w + 18, FLOOR_TOP + 58);
-      ctx.lineTo(x - 18, FLOOR_TOP + 58);
+      ctx.moveTo(cx - 32, FLOOR_TOP);
+      ctx.lineTo(cx + 32, FLOOR_TOP);
+      ctx.lineTo(cx + 56, FLOOR_TOP + 62);
+      ctx.lineTo(cx - 56, FLOOR_TOP + 62);
       ctx.closePath();
       ctx.fill();
+    }
+
+    ctx.save();
+    if (!open) {
+      ctx.globalAlpha = 0.55;
+      ctx.filter = "grayscale(70%) brightness(65%)";
     } else {
-      ctx.fillStyle = "#1f1b2b";
-      drawRoundRect(ctx, x, y + 4, w, h - 2, 6);
+      ctx.shadowColor = accent;
+      ctx.shadowBlur = 16;
+    }
+
+    if (ready(sprite)) {
+      ctx.drawImage(sprite, dx, dy, dw, dh);
+    } else {
+      ctx.fillStyle = open ? accent + "44" : "#1e293b";
+      drawRoundRect(ctx, cx - 40, 12, 80, 64, 10);
       ctx.fill();
-      // Iron lock bars
-      ctx.strokeStyle = "#64748b";
-      ctx.lineWidth = 3;
-      for (let bx = x + 16; bx < x + w - 8; bx += 16) {
+      ctx.strokeStyle = open ? accent : "#64748b";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    if (!open) {
+      // Iron lock bars while enemies are alive
+      ctx.strokeStyle = "#94a3b8aa";
+      ctx.lineWidth = 2.5;
+      for (let bx = cx - 22; bx <= cx + 22; bx += 11) {
         ctx.beginPath();
-        ctx.moveTo(bx, y + 6);
-        ctx.lineTo(bx, y + h);
+        ctx.moveTo(bx, 24);
+        ctx.lineTo(bx, FLOOR_TOP + 2);
         ctx.stroke();
       }
     }
 
-    // Crisp sign above/below door
+    // Crisp sign badge below doorway arch
+    const pillW = 122;
+    ctx.fillStyle = "rgba(10, 9, 16, 0.86)";
+    drawRoundRect(ctx, cx - pillW / 2, FLOOR_TOP - 2, pillW, 24, 5);
+    ctx.fill();
+    ctx.strokeStyle = open ? accent : "#475569";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
     ctx.textAlign = "center";
-    ctx.font = "bold 10px ui-monospace, SFMono-Regular, Menlo, monospace";
-    ctx.fillStyle = open ? "#fffbeb" : "#64748b";
-    ctx.fillText(label, cx, y + 24);
     ctx.font = "bold 9px ui-monospace, SFMono-Regular, Menlo, monospace";
-    ctx.fillStyle = open ? accent : "#475569";
-    ctx.fillText(sublabel, cx, y + 38);
+    ctx.fillStyle = open ? "#fffbeb" : "#94a3b8";
+    ctx.fillText(title, cx, FLOOR_TOP + 9);
+    ctx.font = "bold 8.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillStyle = open ? accent : "#64748b";
+    ctx.fillText(subtitle, cx, FLOOR_TOP + 19);
     ctx.textAlign = "start";
   };
 
-  drawSingleDoor(
+  drawDoor(
     EXTRACT_DOOR.x,
+    bank?.doorExtract,
     "#4ade80",
-    "EXTRAER",
-    open ? `${run.score} PTS` : "CERRADA",
-    run.room === rooms.length - 1
+    "TELEFÉRICO · EXTRAER",
+    open ? `ASEGURAR ${run.score} PTS` : "BLOQUEADA"
   );
-  drawSingleDoor(
+  drawDoor(
     NEXT_DOOR.x,
+    bank?.doorNext,
     nextRoom ? nextRoom.color : "#fb7185",
-    nextRoom ? `SEGUIR · ${nextRoom.multiplier}×` : "FINAL",
-    open && nextRoom ? nextRoom.region.toUpperCase() : "CERRADA",
-    run.room === rooms.length - 1
+    nextRoom ? `SEGUIR · ${nextRoom.multiplier}× PTS` : "FINAL",
+    open && nextRoom ? nextRoom.region.toUpperCase() : "BLOQUEADA"
   );
 }
 
-function drawObstacle(ctx: CanvasRenderingContext2D, obs: Obstacle, time: number) {
-  // Ground drop shadow
-  ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
-  drawRoundRect(ctx, obs.x + 4, obs.y + 8, obs.w, obs.h, 8);
+function drawObstacle(
+  ctx: CanvasRenderingContext2D,
+  obs: Obstacle,
+  bank: ArtBank | null,
+  time: number
+) {
+  const cx = obs.x + obs.w / 2;
+  const cy = obs.y + obs.h / 2;
+  const sprite = bank?.props[obs.kind];
+
+  // Soft ground shadow matching obstacle footprint
+  ctx.fillStyle = "rgba(0, 0, 0, 0.52)";
+  ctx.beginPath();
+  ctx.ellipse(cx, obs.y + obs.h - 2, obs.w * 0.56, obs.h * 0.28, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  if (obs.kind === "crate") {
-    // Chacaíto market wooden crate / arepa cart
-    ctx.fillStyle = "#78350f";
-    drawRoundRect(ctx, obs.x, obs.y, obs.w, obs.h, 7);
-    ctx.fill();
-    ctx.fillStyle = "#b45309";
-    drawRoundRect(ctx, obs.x + 3, obs.y + 3, obs.w - 6, obs.h - 10, 5);
-    ctx.fill();
-    ctx.strokeStyle = "#0e0b14";
-    ctx.lineWidth = 2.5;
-    drawRoundRect(ctx, obs.x, obs.y, obs.w, obs.h, 7);
-    ctx.stroke();
-    // Awning cloth stripes
-    ctx.fillStyle = "#facc15";
-    ctx.fillRect(obs.x + 8, obs.y + 7, 10, 7);
-    ctx.fillStyle = "#ef4444";
-    ctx.fillRect(obs.x + 24, obs.y + 7, 10, 7);
-    ctx.fillStyle = "#3b82f6";
-    ctx.fillRect(obs.x + 40, obs.y + 7, 10, 7);
-  } else if (obs.kind === "rock") {
-    // Llanos / Tepuy weathered boulder
-    ctx.fillStyle = "#334155";
-    drawRoundRect(ctx, obs.x, obs.y, obs.w, obs.h, 12);
-    ctx.fill();
-    ctx.fillStyle = "#475569";
-    drawRoundRect(ctx, obs.x + 4, obs.y + 3, obs.w - 10, obs.h - 14, 9);
-    ctx.fill();
-    ctx.strokeStyle = "#0e0b14";
-    ctx.lineWidth = 2.5;
-    drawRoundRect(ctx, obs.x, obs.y, obs.w, obs.h, 12);
-    ctx.stroke();
-  } else if (obs.kind === "candle") {
-    // Sorte mossy stone altar with flickering candles
-    ctx.fillStyle = "#1e3a2f";
-    drawRoundRect(ctx, obs.x, obs.y, obs.w, obs.h, 10);
-    ctx.fill();
-    ctx.fillStyle = "#2d5242";
-    drawRoundRect(ctx, obs.x + 4, obs.y + 4, obs.w - 8, obs.h - 12, 7);
-    ctx.fill();
-    ctx.strokeStyle = "#0e0b14";
-    ctx.lineWidth = 2.5;
-    drawRoundRect(ctx, obs.x, obs.y, obs.w, obs.h, 10);
-    ctx.stroke();
-    // Lit candles
-    const cx = obs.x + obs.w / 2;
-    const cy = obs.y + obs.h / 2 - 2;
-    ctx.fillStyle = "#fef3c7";
-    ctx.fillRect(cx - 10, cy - 2, 6, 12);
-    ctx.fillRect(cx + 4, cy + 1, 6, 10);
-    const flk = Math.sin(time * 14 + obs.x) * 1.4;
-    ctx.fillStyle = "#facc15";
-    ctx.beginPath();
-    ctx.arc(cx - 7, cy - 5 + flk * 0.4, 3.5, 0, Math.PI * 2);
-    ctx.arc(cx + 7, cy - 2 - flk * 0.4, 3, 0, Math.PI * 2);
-    ctx.fill();
+  if (ready(sprite)) {
+    const drawW = obs.w * 1.42;
+    const drawH = obs.h * 1.62;
+    ctx.save();
+    if (obs.kind === "candle") {
+      // Subtle warm flickering candlelight aura on Montaña de Sorte!
+      const glow = 34 + Math.sin(time * 9 + obs.x) * 4;
+      const g = ctx.createRadialGradient(cx, cy - 10, 4, cx, cy - 10, glow);
+      g.addColorStop(0, "rgba(250, 204, 21, 0.35)");
+      g.addColorStop(1, "rgba(250, 204, 21, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 10, glow, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (obs.kind === "pylon") {
+      // Warm Maracaibo lantern glow + Catatumbo spark
+      const glow = 30 + Math.sin(time * 11 + obs.y) * 4;
+      const g = ctx.createRadialGradient(cx - 8, cy - 12, 4, cx - 8, cy - 12, glow);
+      g.addColorStop(0, "rgba(251, 191, 36, 0.32)");
+      g.addColorStop(1, "rgba(56, 189, 248, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx - 8, cy - 12, glow, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.drawImage(sprite, cx - drawW / 2, obs.y + obs.h - drawH + 8, drawW, drawH);
+    ctx.restore();
   } else {
-    // Catatumbo lake pylon with glowing electric coil
-    ctx.fillStyle = "#3f2e21";
+    ctx.fillStyle = "#334155";
     drawRoundRect(ctx, obs.x, obs.y, obs.w, obs.h, 8);
     ctx.fill();
-    ctx.fillStyle = "#5c4028";
-    drawRoundRect(ctx, obs.x + 4, obs.y + 3, obs.w - 8, obs.h - 12, 6);
-    ctx.fill();
-    ctx.strokeStyle = "#38bdf8";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(obs.x + 10, obs.y + 12, obs.w - 20, obs.h - 24);
-    ctx.strokeStyle = "#0e0b14";
-    ctx.lineWidth = 2.5;
-    drawRoundRect(ctx, obs.x, obs.y, obs.w, obs.h, 8);
-    ctx.stroke();
   }
 }
 
-function drawRelicIcon(ctx: CanvasRenderingContext2D, id: RelicId, x: number, y: number, color: string) {
+function drawRelicIcon(
+  ctx: CanvasRenderingContext2D,
+  id: RelicId,
+  x: number,
+  y: number,
+  color: string
+) {
   ctx.save();
   ctx.translate(x, y);
   ctx.strokeStyle = "#0e0b14";
@@ -360,39 +309,55 @@ function drawRelicIcon(ctx: CanvasRenderingContext2D, id: RelicId, x: number, y:
 
   switch (id) {
     case "arepa":
+      // Arepa Reina Pepiada con relleno verde de aguacate!
       ctx.fillStyle = "#eab308";
       ctx.beginPath();
-      ctx.arc(0, 0, 11, 0, Math.PI * 2);
+      ctx.arc(0, 1, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#4ade80";
+      ctx.beginPath();
+      ctx.ellipse(0, -1, 9, 4, 0, Math.PI, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = "#fef08a";
-      ctx.fillRect(-5, -3, 3, 2);
-      ctx.fillRect(2, 1, 3, 2);
+      ctx.fillRect(-5, 3, 3, 2);
+      ctx.fillRect(2, 4, 3, 2);
       break;
     case "catara":
-      ctx.fillStyle = "#ea580c";
-      ctx.beginPath();
-      ctx.ellipse(0, 1, 7, 11, 0.3, 0, Math.PI * 2);
+      // Botella artesanal de Catara Amazónica con ají rojo
+      ctx.fillStyle = "#9a3412";
+      drawRoundRect(ctx, -6, -5, 12, 16, 4);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = "#22c55e";
-      ctx.fillRect(-2, -12, 4, 4);
+      ctx.fillStyle = "#f97316";
+      ctx.fillRect(-4, 1, 8, 7);
+      ctx.fillStyle = "#fef3c7";
+      ctx.fillRect(-3, -11, 6, 6);
+      ctx.strokeRect(-3, -11, 6, 6);
       break;
     case "guayoyo":
-      ctx.fillStyle = "#f5f5f4";
-      drawRoundRect(ctx, -8, -6, 16, 14, 3);
+      // Pocillo de peltre venezolano blanco con borde azul y café negro
+      ctx.fillStyle = "#f8fafc";
+      drawRoundRect(ctx, -9, -6, 17, 15, 3);
       ctx.fill();
       ctx.stroke();
+      ctx.strokeStyle = "#2563eb";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-9, -6);
+      ctx.lineTo(8, -6);
+      ctx.stroke();
       ctx.fillStyle = "#451a03";
-      ctx.fillRect(-5, -4, 10, 4);
+      ctx.fillRect(-6, -3, 11, 4);
       break;
     case "catatumbo":
       ctx.fillStyle = "#38bdf8";
       ctx.beginPath();
-      ctx.moveTo(3, -12);
+      ctx.moveTo(4, -13);
       ctx.lineTo(-7, 1);
       ctx.lineTo(0, 1);
-      ctx.lineTo(-3, 12);
+      ctx.lineTo(-4, 13);
       ctx.lineTo(7, -1);
       ctx.lineTo(0, -1);
       ctx.closePath();
@@ -400,48 +365,63 @@ function drawRelicIcon(ctx: CanvasRenderingContext2D, id: RelicId, x: number, y:
       ctx.stroke();
       break;
     case "marialionza":
+      // Orquídea Flor de Mayo + gema de Sorte
       ctx.fillStyle = "#c084fc";
+      for (let i = 0; i < 5; i++) {
+        const a = (i * Math.PI * 2) / 5 - Math.PI / 2;
+        ctx.beginPath();
+        ctx.ellipse(Math.cos(a) * 6, Math.sin(a) * 6, 5.5, 3.5, a, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#facc15";
       ctx.beginPath();
-      ctx.moveTo(0, -12);
-      ctx.lineTo(10, 0);
-      ctx.lineTo(0, 12);
-      ctx.lineTo(-10, 0);
-      ctx.closePath();
+      ctx.arc(0, 0, 3.8, 0, Math.PI * 2);
       ctx.fill();
-      ctx.stroke();
       break;
     case "roraima":
       ctx.fillStyle = "#34d399";
       ctx.beginPath();
-      ctx.moveTo(0, -13);
-      ctx.lineTo(9, -3);
-      ctx.lineTo(6, 11);
-      ctx.lineTo(-6, 11);
-      ctx.lineTo(-9, -3);
+      ctx.moveTo(0, -14);
+      ctx.lineTo(10, -2);
+      ctx.lineTo(6, 12);
+      ctx.lineTo(-6, 12);
+      ctx.lineTo(-10, -2);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
       break;
     case "perla":
+      // Ostra caribeña abierta con Perla de Margarita
+      ctx.fillStyle = "#475569";
+      ctx.beginPath();
+      ctx.ellipse(0, 4, 12, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
       ctx.fillStyle = "#ecfeff";
       ctx.beginPath();
-      ctx.arc(0, 0, 10, 0, Math.PI * 2);
+      ctx.arc(0, 0, 7, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = "#67e8f9";
       ctx.beginPath();
-      ctx.arc(-3, -3, 3, 0, Math.PI * 2);
+      ctx.arc(-2, -2, 2.2, 0, Math.PI * 2);
       ctx.fill();
       break;
     case "cuatro":
+      // Cuatro venezolano de madera con roseta
       ctx.fillStyle = "#d97706";
       ctx.beginPath();
-      ctx.arc(0, 4, 8, 0, Math.PI * 2);
+      ctx.arc(0, 5, 8.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      ctx.fillStyle = "#451a03";
+      ctx.beginPath();
+      ctx.arc(0, 5, 2.8, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = "#92400e";
-      ctx.fillRect(-2, -13, 4, 12);
-      ctx.strokeRect(-2, -13, 4, 12);
+      ctx.fillRect(-2.2, -14, 4.4, 13);
+      ctx.strokeRect(-2.2, -14, 4.4, 13);
       break;
     default:
       ctx.fillStyle = color;
@@ -456,213 +436,173 @@ function drawRelicIcon(ctx: CanvasRenderingContext2D, id: RelicId, x: number, y:
 function drawPedestals(ctx: CanvasRenderingContext2D, run: Run, reducedMotion: boolean) {
   for (const ped of run.pedestals) {
     const def = getRelicDef(ped.relicId);
-    const bob = reducedMotion ? 0 : Math.sin(run.time * 4.5 + ped.x) * 4;
+    const bob = reducedMotion ? 0 : Math.sin(run.time * 4.5 + ped.x) * 4.5;
 
-    // Aura beam
-    const aura = ctx.createRadialGradient(ped.x, ped.y - 6, 4, ped.x, ped.y - 6, 48);
-    aura.addColorStop(0, def.color + "55");
+    // Sacred golden/regional light column
+    const aura = ctx.createRadialGradient(ped.x, ped.y - 8, 4, ped.x, ped.y - 8, 54);
+    aura.addColorStop(0, def.color + "70");
     aura.addColorStop(1, def.color + "00");
     ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(ped.x, ped.y - 6, 48, 0, Math.PI * 2);
+    ctx.arc(ped.x, ped.y - 8, 54, 0, Math.PI * 2);
     ctx.fill();
 
-    // Isaac stone pedestal
-    ctx.fillStyle = "#334155";
-    drawRoundRect(ctx, ped.x - 18, ped.y + 2, 36, 16, 4);
+    // Stone altar pedestal
+    ctx.fillStyle = "rgba(0,0,0,0.5)";
+    ctx.beginPath();
+    ctx.ellipse(ped.x, ped.y + 16, 24, 9, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = "#0e0b14";
-    ctx.lineWidth = 2;
+
+    ctx.fillStyle = "#292524";
+    drawRoundRect(ctx, ped.x - 20, ped.y, 40, 17, 5);
+    ctx.fill();
+    ctx.strokeStyle = def.color;
+    ctx.lineWidth = 1.8;
     ctx.stroke();
-    ctx.fillStyle = "#64748b";
-    ctx.fillRect(ped.x - 14, ped.y + 4, 28, 5);
+    ctx.fillStyle = "#57534e";
+    ctx.fillRect(ped.x - 15, ped.y + 3, 30, 5);
 
-    // Floating relic icon
-    drawRelicIcon(ctx, ped.relicId, ped.x, ped.y - 16 + bob, def.color);
+    drawRelicIcon(ctx, ped.relicId, ped.x, ped.y - 18 + bob, def.color);
 
-    // Clear label beneath pedestal
+    // Readable dark card label under pedestal
+    ctx.fillStyle = "rgba(10, 9, 16, 0.85)";
+    drawRoundRect(ctx, ped.x - 95, ped.y + 22, 190, 32, 6);
+    ctx.fill();
+    ctx.strokeStyle = def.color + "88";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
     ctx.textAlign = "center";
-    ctx.font = "bold 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.font = "bold 10.5px ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.fillStyle = "#fffbeb";
-    ctx.fillText(def.name, ped.x, ped.y + 33);
-    ctx.font = "10px ui-sans-serif, system-ui, sans-serif";
+    ctx.fillText(def.name, ped.x, ped.y + 35);
+    ctx.font = "9.5px ui-sans-serif, system-ui, sans-serif";
     ctx.fillStyle = def.color;
-    ctx.fillText(`${def.region} · ${def.effect}`, ped.x, ped.y + 46);
+    ctx.fillText(`${def.region} · ${def.effect}`, ped.x, ped.y + 48);
     ctx.textAlign = "start";
   }
 }
 
-function drawPlayer(ctx: CanvasRenderingContext2D, run: Run, reducedMotion: boolean) {
+function drawPlayer(
+  ctx: CanvasRenderingContext2D,
+  run: Run,
+  bank: ArtBank | null,
+  reducedMotion: boolean
+) {
   const { x, y } = run.player;
   const speed = Math.hypot(run.playerVel.x, run.playerVel.y);
   const walking = speed > 22 && !reducedMotion;
-  const legSwing = walking ? Math.sin(run.stride * 2.2) * 5.5 : 0;
-  const bodyBob = walking ? Math.abs(Math.sin(run.stride * 2.2)) * -2.8 : 0;
-  const tilt = reducedMotion ? 0 : Math.max(-0.14, Math.min(0.14, run.playerVel.x * 0.00045));
+  const bounce = walking ? Math.abs(Math.sin(run.stride * 2.2)) * -5.5 : 0;
+  const squashX = walking ? 1 + Math.sin(run.stride * 4.4) * 0.06 : 1;
+  const squashY = walking ? 1 - Math.sin(run.stride * 4.4) * 0.06 : 1;
+  const tilt = reducedMotion
+    ? 0
+    : Math.max(-0.14, Math.min(0.14, run.playerVel.x * 0.00045));
+  const flipX = run.aimDir.x < -0.15 ? -1 : 1;
+  const runnerImg = bank?.runner;
 
-  // Dash afterimage trail
+  // Dash afterimage trail using the real illustrated Venezuelan runner!
   for (const t of run.dashTrail) {
-    ctx.fillStyle = `rgba(94, 234, 212, ${t.alpha * 0.38})`;
-    ctx.beginPath();
-    ctx.ellipse(t.x, t.y - 8, 14, 18, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.save();
+    ctx.globalAlpha = t.alpha * 0.45;
+    ctx.translate(t.x, t.y);
+    if (ready(runnerImg)) {
+      ctx.scale(flipX, 1);
+      ctx.filter = "hue-rotate(120deg) brightness(150%)";
+      ctx.drawImage(runnerImg, -38, -68, 76, 76);
+    } else {
+      ctx.fillStyle = "#5eead4";
+      ctx.beginPath();
+      ctx.ellipse(0, -14, 15, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   ctx.save();
   ctx.translate(x, y);
 
-  // Blink during invulnerability
   if (run.invulnerable > 0 && !reducedMotion && Math.floor(run.time * 20) % 2 === 0) {
     ctx.globalAlpha = 0.55;
   }
 
   // Perla de Margarita shield halo
   if (run.shield > 0) {
-    ctx.strokeStyle = "rgba(103, 232, 249, 0.78)";
-    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "rgba(103, 232, 249, 0.85)";
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.arc(0, -10, 26, 0, Math.PI * 2);
+    ctx.arc(0, -22, 32, 0, Math.PI * 2);
     ctx.stroke();
   }
 
   // María Lionza violet aura
   if (hasRelic(run, "marialionza")) {
-    ctx.strokeStyle = "rgba(192, 132, 252, 0.4)";
+    ctx.strokeStyle = "rgba(192, 132, 252, 0.55)";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(0, -10, 22, 0, Math.PI * 2);
+    ctx.arc(0, -22, 27, 0, Math.PI * 2);
     ctx.stroke();
   }
 
-  // Ground shadow
-  ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
+  // Ground shadow that squashes as runner hops!
+  const shadowScale = 1 + bounce * 0.025;
+  ctx.fillStyle = "rgba(0, 0, 0, 0.58)";
   ctx.beginPath();
-  ctx.ellipse(0, 11, 15, 6.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 8, 19 * shadowScale, 8 * shadowScale, 0, 0, Math.PI * 2);
   ctx.fill();
 
+  // Recoil kickback opposite to aimDir
+  const rx = run.recoil > 0 ? -run.aimDir.x * 3.5 : 0;
+  const ry = run.recoil > 0 ? -run.aimDir.y * 3.5 : 0;
+
+  ctx.save();
+  ctx.translate(rx, ry + bounce);
   ctx.rotate(tilt);
+  ctx.scale(flipX * squashX, squashY);
 
-  // Animated boots (Isaac pumping legs!)
-  ctx.fillStyle = "#27272a";
-  ctx.strokeStyle = "#0e0b14";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.ellipse(-6, 8 + legSwing * 0.65, 5, 3.8, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.ellipse(6, 8 - legSwing * 0.65, 5, 3.8, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  // Flowing orange scarf trailing behind movement
-  ctx.strokeStyle = "#f97316";
-  ctx.lineWidth = 4.5;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(0, -5 + bodyBob);
-  ctx.quadraticCurveTo(
-    -run.playerVel.x * 0.035,
-    -2 + bodyBob,
-    -run.playerVel.x * 0.065 - run.facing.x * 8,
-    3 + bodyBob + Math.sin(run.time * 12) * 2
-  );
-  ctx.stroke();
-
-  // Torso (Cyan-teal criollo runner jacket)
-  ctx.fillStyle = "#0f766e";
-  drawRoundRect(ctx, -10, -8 + bodyBob, 20, 15, 5);
-  ctx.fill();
-  ctx.strokeStyle = "#0e0b14";
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  // Tiny Venezuelan tricolor patch on jacket chest/sleeve
-  ctx.fillStyle = "#facc15";
-  ctx.fillRect(-7, -4 + bodyBob, 5, 2);
-  ctx.fillStyle = "#2563eb";
-  ctx.fillRect(-7, -2 + bodyBob, 5, 2);
-  ctx.fillStyle = "#ef4444";
-  ctx.fillRect(-7, 0 + bodyBob, 5, 2);
-
-  // Isaac-proportioned expressive head turning toward aimDir!
-  const recoilOffset = run.recoil > 0 ? -run.aimDir.x * 2.5 : 0;
-  const recoilY = run.recoil > 0 ? -run.aimDir.y * 2.5 : 0;
-  const headX = recoilOffset;
-  const headY = -17 + bodyBob + recoilY;
-
-  ctx.fillStyle = "#e0a97b";
-  ctx.beginPath();
-  ctx.arc(headX, headY, 12.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = "#0e0b14";
-  ctx.lineWidth = 2.2;
-  ctx.stroke();
-
-  // Hair cap (dark tousled hair)
-  ctx.fillStyle = "#18181b";
-  ctx.beginPath();
-  ctx.arc(headX, headY - 3, 12.6, Math.PI * 1.05, Math.PI * 1.95);
-  ctx.lineTo(headX + 10, headY - 5);
-  ctx.lineTo(headX + 4, headY - 9);
-  ctx.lineTo(headX - 3, headY - 6);
-  ctx.lineTo(headX - 11, headY - 5);
-  ctx.closePath();
-  ctx.fill();
-
-  // Eyes looking in aimDir (classic Isaac readability!)
-  const lookX = run.aimDir.x * 3.4;
-  const lookY = run.aimDir.y * 2.4;
-  if (run.aimDir.y > -0.75) {
-    ctx.fillStyle = "#0e0b14";
+  if (ready(runnerImg)) {
+    const w = 78;
+    ctx.drawImage(runnerImg, -w / 2, 10 - w, w, w);
+  } else {
+    ctx.fillStyle = "#14f195";
     ctx.beginPath();
-    ctx.arc(headX - 4 + lookX, headY + 1 + lookY, 2.3, 0, Math.PI * 2);
-    ctx.arc(headX + 4 + lookX, headY + 1 + lookY, 2.3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.arc(headX - 4.7 + lookX, headY + 0.3 + lookY, 0.9, 0, Math.PI * 2);
-    ctx.arc(headX + 3.3 + lookX, headY + 0.3 + lookY, 0.9, 0, Math.PI * 2);
+    ctx.arc(0, -16, 16, 0, Math.PI * 2);
     ctx.fill();
   }
+  ctx.restore();
 
-  // Energy blaster pointed along aimDir
-  const gunAngle = Math.atan2(run.aimDir.y, run.aimDir.x);
-  ctx.save();
-  ctx.translate(run.aimDir.x * 11, -3 + bodyBob + run.aimDir.y * 8);
-  ctx.rotate(gunAngle);
-  ctx.fillStyle = "#334155";
-  drawRoundRect(ctx, -2, -3.5, 14, 7, 2);
-  ctx.fill();
-  ctx.strokeStyle = "#0e0b14";
-  ctx.lineWidth = 1.8;
-  ctx.stroke();
-  ctx.fillStyle = "#5eead4";
-  ctx.fillRect(8, -2, 3, 4);
+  // Directional aim indicator + muzzle flash
+  const tipX = run.aimDir.x * 24;
+  const tipY = -20 + run.aimDir.y * 18;
   if (run.muzzleFlash > 0) {
     ctx.fillStyle = "rgba(125, 248, 203, 0.85)";
     ctx.beginPath();
-    ctx.arc(15, 0, 7, 0, Math.PI * 2);
+    ctx.arc(tipX, tipY, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(tipX, tipY, 4.5, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.restore();
 
   ctx.restore();
 
-  // Cristal del Roraima spinning orbital
+  // Cristal del Roraima orbiting emerald-gold crystal
   if (hasRelic(run, "roraima")) {
     const orb = getOrbitalPos(run);
     ctx.save();
     ctx.translate(orb.x, orb.y);
     ctx.rotate(run.orbitalAngle * 1.6);
+    ctx.shadowColor = "#34d399";
+    ctx.shadowBlur = 12;
     ctx.fillStyle = "#34d399";
     ctx.strokeStyle = "#0e0b14";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(0, -10);
-    ctx.lineTo(7, 0);
-    ctx.lineTo(0, 10);
-    ctx.lineTo(-7, 0);
+    ctx.moveTo(0, -11);
+    ctx.lineTo(8, 0);
+    ctx.lineTo(0, 11);
+    ctx.lineTo(-8, 0);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
@@ -670,263 +610,161 @@ function drawPlayer(ctx: CanvasRenderingContext2D, run: Run, reducedMotion: bool
   }
 }
 
-function drawEnemy(ctx: CanvasRenderingContext2D, run: Run, enemy: Fighter, reducedMotion: boolean) {
+function drawEnemy(
+  ctx: CanvasRenderingContext2D,
+  run: Run,
+  enemy: Fighter,
+  bank: ArtBank | null,
+  reducedMotion: boolean
+) {
   const { x, y } = enemy;
   const hit = enemy.hitFlash > 0;
+  const isBoss = enemy.kind === "sayona" || enemy.kind === "silbon";
   const enragedSilbon = enemy.kind === "silbon" && enemy.hp <= enemy.maxHp / 2;
-  const bob = reducedMotion ? 0 : Math.sin(enemy.stride) * 2.6;
+  const bounce = reducedMotion ? 0 : Math.abs(Math.sin(enemy.stride)) * -4.5;
+  const squashX = reducedMotion ? 1 : 1 + Math.sin(enemy.stride * 2) * 0.05;
+  const squashY = reducedMotion ? 1 : 1 - Math.sin(enemy.stride * 2) * 0.05;
+  const flipX = run.player.x < enemy.x ? -1 : 1;
+  const sprite = bank?.enemies[enemy.kind];
 
-  // Ground shadow (Real Sayona ALWAYS has a shadow; her decoys do NOT!)
-  ctx.fillStyle = "rgba(0, 0, 0, 0.52)";
+  // Ground shadow (Real La Sayona ALWAYS casts a crisp dark shadow; echoes have NONE!)
+  ctx.fillStyle = "rgba(0, 0, 0, 0.58)";
   ctx.beginPath();
-  ctx.ellipse(x, y + enemy.radius * 0.65, enemy.radius * 0.95, enemy.radius * 0.4, 0, 0, Math.PI * 2);
+  ctx.ellipse(
+    x,
+    y + 9,
+    enemy.radius * (isBoss ? 1.15 : 1.05),
+    enemy.radius * 0.44,
+    0,
+    0,
+    Math.PI * 2
+  );
   ctx.fill();
 
   ctx.save();
   ctx.translate(x, y);
   if (hit && !reducedMotion) {
-    ctx.translate(Math.sin(run.time * 110) * 3, -2);
+    ctx.translate(Math.sin(run.time * 115) * 4, -2);
   }
 
   if (enragedSilbon) {
-    ctx.fillStyle = "rgba(255, 86, 48, 0.25)";
+    ctx.fillStyle = "rgba(255, 86, 48, 0.3)";
     ctx.beginPath();
-    ctx.arc(0, -8, 34, 0, Math.PI * 2);
+    ctx.arc(0, -28, 44, 0, Math.PI * 2);
     ctx.fill();
   }
 
   if (enemy.poison > 0) {
     ctx.strokeStyle = "#fb923c";
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.arc(0, -4, enemy.radius + 4, 0, Math.PI * 2);
+    ctx.arc(0, -18, enemy.radius + 8, 0, Math.PI * 2);
     ctx.stroke();
   }
 
-  ctx.strokeStyle = "#0e0b14";
-  ctx.lineWidth = 2.2;
+  const size =
+    enemy.kind === "silbon"
+      ? 112
+      : enemy.kind === "sayona"
+        ? 98
+        : enemy.kind === "guardian" || enemy.kind === "sentry"
+          ? 84
+          : 74;
 
-  if (enemy.kind === "rider") {
-    // Moto-Pirata biker with glowing amber visor
-    ctx.fillStyle = hit ? "#ffffff" : "#991b1b";
-    drawRoundRect(ctx, -13, -10 + bob, 26, 20, 6);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = hit ? "#ffffff" : "#1f2937";
-    ctx.beginPath();
-    ctx.arc(0, -14 + bob, 11, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = enemy.windup > 0 || enemy.charging > 0 ? "#fef08a" : "#fbbf24";
-    drawRoundRect(ctx, -7, -17 + bob, 14, 5, 2);
-    ctx.fill();
-  } else if (enemy.kind === "buhonero") {
-    // Dron de Alcabala (hovering armored sphere with glowing eye)
-    ctx.fillStyle = hit ? "#ffffff" : "#475569";
-    ctx.beginPath();
-    ctx.arc(0, -6 + bob, 14, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = enemy.windup > 0 ? "#fde047" : "#f43f5e";
-    ctx.beginPath();
-    ctx.arc(0, -6 + bob, 5.5, 0, Math.PI * 2);
-    ctx.fill();
-    // Rotor wings
-    ctx.fillStyle = "#94a3b8";
-    ctx.fillRect(-20, -12 + bob, 8, 4);
-    ctx.fillRect(12, -12 + bob, 8, 4);
-  } else if (enemy.kind === "sayona") {
-    // La Sayona: flowing tattered colonial dress + long swaying hair + piercing eyes
-    ctx.fillStyle = hit ? "#ffffff" : "#f3e8ff";
-    ctx.beginPath();
-    ctx.moveTo(-18, 12 + bob);
-    ctx.lineTo(-10, -18 + bob);
-    ctx.lineTo(10, -18 + bob);
-    ctx.lineTo(18, 12 + bob);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    // Long dark hair
-    ctx.fillStyle = hit ? "#ffffff" : "#1e1b2e";
-    ctx.beginPath();
-    ctx.arc(0, -24 + bob, 14, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    // Pale face + glowing violet eyes
-    ctx.fillStyle = "#e9d5ff";
-    ctx.beginPath();
-    ctx.arc(0, -22 + bob, 8.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#c026d3";
-    ctx.beginPath();
-    ctx.arc(-3.2, -23 + bob, 2.2, 0, Math.PI * 2);
-    ctx.arc(3.2, -23 + bob, 2.2, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (enemy.kind === "guardian") {
-    // Custodio de Sorte (hooded emerald mountain spirit)
-    ctx.fillStyle = hit ? "#ffffff" : "#15803d";
-    ctx.beginPath();
-    ctx.moveTo(-15, 10 + bob);
-    ctx.lineTo(0, -26 + bob);
-    ctx.lineTo(15, 10 + bob);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#fef08a";
-    ctx.beginPath();
-    ctx.arc(-4, -9 + bob, 2.2, 0, Math.PI * 2);
-    ctx.arc(4, -9 + bob, 2.2, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (enemy.kind === "wisp") {
-    // Ánima Errante (glowing floating flame spirit)
-    ctx.fillStyle = hit ? "#ffffff" : "#22d3ee";
-    ctx.beginPath();
-    ctx.arc(0, -8 + bob * 1.4, 11, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.arc(0, -10 + bob * 1.4, 4.5, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (enemy.kind === "sentry") {
-    // Centinela del Catatumbo (electric lightning obelisk)
-    ctx.fillStyle = hit ? "#ffffff" : "#1d4ed8";
-    ctx.beginPath();
-    ctx.moveTo(0, -24 + bob);
-    ctx.lineTo(14, 10 + bob);
-    ctx.lineTo(-14, 10 + bob);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#e0f2fe";
-    ctx.beginPath();
-    ctx.arc(0, -6 + bob, 5, 0, Math.PI * 2);
-    ctx.fill();
+  ctx.save();
+  ctx.translate(0, bounce);
+  ctx.scale(flipX * squashX, squashY);
+
+  if (ready(sprite)) {
+    if (hit) {
+      ctx.filter = "brightness(240%) saturate(40%)";
+      ctx.shadowColor = "#ffffff";
+      ctx.shadowBlur = 16;
+    } else if (enemy.windup > 0 || enragedSilbon) {
+      ctx.shadowColor = enragedSilbon ? "#ff4d2e" : rooms[run.room].color;
+      ctx.shadowBlur = 16;
+    }
+    ctx.drawImage(sprite, -size / 2, 12 - size, size, size);
   } else {
-    // EL SILBÓN — Tall lanky legend with wide sombrero pelo'e guama + sack of bones!
-    // Sack of bones on back
-    ctx.fillStyle = hit ? "#ffffff" : "#92400e";
+    ctx.fillStyle = hit ? "#ffffff" : rooms[run.room].color;
     ctx.beginPath();
-    ctx.ellipse(15, -10 + bob, 11, 14, 0.25, 0, Math.PI * 2);
+    ctx.arc(0, -20, enemy.radius, 0, Math.PI * 2);
     ctx.fill();
-    ctx.stroke();
-    // Little skull peeking from sack
-    ctx.fillStyle = "#fef3c7";
-    ctx.beginPath();
-    ctx.arc(17, -20 + bob, 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Tattered llanero shirt
-    ctx.fillStyle = hit ? "#ffffff" : "#d6d3d1";
-    drawRoundRect(ctx, -11, -18 + bob, 22, 28, 5);
-    ctx.fill();
-    ctx.stroke();
-
-    // Red neckerchief
-    ctx.fillStyle = "#dc2626";
-    ctx.beginPath();
-    ctx.moveTo(-7, -17 + bob);
-    ctx.lineTo(7, -17 + bob);
-    ctx.lineTo(0, -7 + bob);
-    ctx.closePath();
-    ctx.fill();
-
-    // Shadowy head + glowing orange-red eyes
-    ctx.fillStyle = "#1c1917";
-    ctx.beginPath();
-    ctx.arc(0, -25 + bob, 10, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = enragedSilbon ? "#ff4500" : "#fbbf24";
-    ctx.beginPath();
-    ctx.arc(-4, -25 + bob, 2.6, 0, Math.PI * 2);
-    ctx.arc(4, -25 + bob, 2.6, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Wide-brimmed sombrero pelo'e guama!
-    ctx.fillStyle = hit ? "#ffffff" : "#ca8a04";
-    ctx.beginPath();
-    ctx.ellipse(0, -31 + bob, 25, 6.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(-11, -32 + bob);
-    ctx.lineTo(-7, -45 + bob);
-    ctx.lineTo(7, -45 + bob);
-    ctx.lineTo(11, -32 + bob);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
   }
-
+  ctx.restore();
   ctx.restore();
 
   // Mini HP bar above damaged non-boss enemies
-  const isBoss = enemy.kind === "sayona" || enemy.kind === "silbon";
   if (!isBoss && enemy.hp < enemy.maxHp) {
-    const bw = 32;
-    ctx.fillStyle = "#0e0b14cc";
-    ctx.fillRect(x - bw / 2, y - enemy.radius - 16, bw, 5);
+    const bw = 38;
+    ctx.fillStyle = "#0e0b14dd";
+    ctx.fillRect(x - bw / 2, y - size + 6, bw, 5);
     ctx.fillStyle = rooms[run.room].color;
-    ctx.fillRect(x - bw / 2, y - enemy.radius - 16, bw * Math.max(0, enemy.hp / enemy.maxHp), 5);
+    ctx.fillRect(x - bw / 2, y - size + 6, bw * Math.max(0, enemy.hp / enemy.maxHp), 5);
   }
 }
 
 function drawInCanvasHud(ctx: CanvasRenderingContext2D, run: Run) {
-  // Top-left: Isaac Hearts + Perla Shield
+  // Top-left: Isaac Hearts + Perla Shield + Score pill
+  ctx.fillStyle = "rgba(10, 9, 16, 0.78)";
+  drawRoundRect(ctx, 10, 10, 204, 52, 8);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(250, 204, 21, 0.3)";
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
   const startX = 18;
-  const startY = 20;
+  const startY = 18;
   for (let i = 0; i < run.maxHp; i++) {
-    const hx = startX + i * 20;
+    const hx = startX + i * 19;
     const filled = i < run.hp;
     ctx.fillStyle = filled ? "#f43f5e" : "#3f2e36";
     ctx.strokeStyle = "#0e0b14";
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.arc(hx + 5, startY + 5, 4.5, 0, Math.PI * 2);
-    ctx.arc(hx + 11, startY + 5, 4.5, 0, Math.PI * 2);
+    ctx.arc(hx + 5, startY + 5, 4.3, 0, Math.PI * 2);
+    ctx.arc(hx + 11, startY + 5, 4.3, 0, Math.PI * 2);
     ctx.moveTo(hx + 1, startY + 7);
-    ctx.lineTo(hx + 8, startY + 15);
+    ctx.lineTo(hx + 8, startY + 14.5);
     ctx.lineTo(hx + 15, startY + 7);
     ctx.fill();
     ctx.stroke();
   }
   if (run.shield > 0) {
-    const sx = startX + run.maxHp * 20 + 6;
+    const sx = startX + run.maxHp * 19 + 4;
     ctx.fillStyle = "#67e8f9";
     ctx.strokeStyle = "#0e0b14";
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.arc(sx + 6, startY + 8, 6.5, 0, Math.PI * 2);
+    ctx.arc(sx + 6, startY + 8, 6, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
   }
 
-  // Score & Region pill below hearts
   ctx.font = "bold 11px ui-monospace, SFMono-Regular, Menlo, monospace";
   ctx.fillStyle = "#fef08a";
   ctx.fillText(
     `${run.score.toLocaleString()} PTS · ${rooms[run.room].multiplier}×`,
     18,
-    56
+    53
   );
 
-  // Top-right: Isaac 5-Room Mini-Map
-  const mapX = WIDTH - 146;
-  const mapY = 18;
-  ctx.fillStyle = "#0e0c14cc";
-  drawRoundRect(ctx, mapX - 6, mapY - 6, 134, 44, 6);
+  // Top-right: Isaac 5-State Mini-Map of Venezuela
+  const mapX = WIDTH - 144;
+  const mapY = 16;
+  ctx.fillStyle = "rgba(10, 9, 16, 0.82)";
+  drawRoundRect(ctx, mapX - 8, mapY - 6, 140, 48, 8);
   ctx.fill();
-  ctx.strokeStyle = "#334155";
+  ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
   ctx.lineWidth = 1.2;
   ctx.stroke();
   ctx.font = "bold 8px ui-monospace, SFMono-Regular, Menlo, monospace";
-  ctx.fillStyle = "#94a3b8";
-  ctx.fillText("MAPA DE VENEZUELA", mapX, mapY + 5);
+  ctx.fillStyle = "#fde68a";
+  ctx.fillText("RUTA DE VENEZUELA", mapX, mapY + 6);
 
   for (let i = 0; i < rooms.length; i++) {
     const rx = mapX + i * 25;
-    const ry = mapY + 12;
+    const ry = mapY + 13;
     const isCurrent = i === run.room;
     const isCleared = i < run.room || (isCurrent && run.phase !== "fight");
     ctx.fillStyle = isCurrent
@@ -934,28 +772,28 @@ function drawInCanvasHud(ctx: CanvasRenderingContext2D, run: Run) {
       : isCleared
         ? "#22c55e88"
         : "#1e293b";
-    drawRoundRect(ctx, rx, ry, 20, 18, 3);
+    drawRoundRect(ctx, rx, ry, 20, 19, 3);
     ctx.fill();
     ctx.strokeStyle = isCurrent ? "#ffffff" : "#475569";
     ctx.lineWidth = isCurrent ? 1.8 : 1;
     ctx.stroke();
-    ctx.font = "bold 8px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.font = "bold 8.5px ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.fillStyle = isCurrent ? "#0e0b14" : "#cbd5e1";
     ctx.textAlign = "center";
-    ctx.fillText(`${i + 1}`, rx + 10, ry + 12);
+    ctx.fillText(`${i + 1}`, rx + 10, ry + 13);
     ctx.textAlign = "start";
   }
 
-  // Boss HP Bar at bottom-center of wall for La Sayona (1) and El Silbón (4)
+  // Boss HP Bar for La Sayona (1) and El Silbón (4)
   if ((run.room === 1 || run.room === 4) && run.enemies.length > 0 && run.phase === "fight") {
     const boss = run.enemies[0];
     const ratio = Math.max(0, boss.hp / boss.maxHp);
-    const bw = 300;
+    const bw = 320;
     const bx = (WIDTH - bw) / 2;
     const by = HEIGHT - 54;
     const enraged = boss.kind === "silbon" && boss.hp <= boss.maxHp / 2;
-    ctx.fillStyle = "#0e0c14e6";
-    drawRoundRect(ctx, bx - 10, by - 6, bw + 20, 36, 6);
+    ctx.fillStyle = "rgba(10, 9, 16, 0.9)";
+    drawRoundRect(ctx, bx - 10, by - 6, bw + 20, 36, 8);
     ctx.fill();
     ctx.strokeStyle = enraged ? "#fb7185" : rooms[run.room].color;
     ctx.lineWidth = 1.6;
@@ -966,7 +804,7 @@ function drawInCanvasHud(ctx: CanvasRenderingContext2D, run: Run) {
     ctx.fillText(
       boss.kind === "silbon"
         ? `EL SILBÓN · ${enraged ? "FASE 2 ENFURECIDO" : "LLANO DE LOS HUESOS"} (${boss.hp}/${boss.maxHp})`
-        : `LA SAYONA · SOLO LA REAL TIENE SOMBRA (${boss.hp}/${boss.maxHp})`,
+        : `LA SAYONA · SOLO LA REAL PROYECTA SOMBRA (${boss.hp}/${boss.maxHp})`,
       WIDTH / 2,
       by + 8
     );
@@ -982,11 +820,11 @@ function drawInCanvasHud(ctx: CanvasRenderingContext2D, run: Run) {
     const alpha = Math.min(1, run.banner.timer * 1.4);
     ctx.save();
     ctx.globalAlpha = alpha;
-    const bw = 440;
+    const bw = 450;
     const bx = (WIDTH - bw) / 2;
-    const by = FLOOR_TOP + 18;
-    ctx.fillStyle = "rgba(12, 10, 19, 0.88)";
-    drawRoundRect(ctx, bx, by, bw, 50, 8);
+    const by = FLOOR_TOP + 26;
+    ctx.fillStyle = "rgba(10, 9, 16, 0.9)";
+    drawRoundRect(ctx, bx, by, bw, 52, 9);
     ctx.fill();
     ctx.strokeStyle = run.banner.color;
     ctx.lineWidth = 2;
@@ -994,10 +832,10 @@ function drawInCanvasHud(ctx: CanvasRenderingContext2D, run: Run) {
     ctx.textAlign = "center";
     ctx.font = "900 15px Georgia, serif";
     ctx.fillStyle = "#fffbeb";
-    ctx.fillText(run.banner.title, WIDTH / 2, by + 22);
+    ctx.fillText(run.banner.title, WIDTH / 2, by + 23);
     ctx.font = "bold 11px ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.fillStyle = run.banner.color;
-    ctx.fillText(run.banner.subtitle, WIDTH / 2, by + 39);
+    ctx.fillText(run.banner.subtitle, WIDTH / 2, by + 40);
     ctx.textAlign = "start";
     ctx.restore();
   }
@@ -1009,9 +847,9 @@ export function paint(
   _angled = false,
   reducedMotion = false
 ) {
+  const bank = getArt();
   ctx.save();
 
-  // Micro camera shake on hit / hurt (respects reducedMotion!)
   if (!reducedMotion && (run.impact > 0 || run.hurtFlash > 0)) {
     const mag = run.hurtFlash > 0 ? 5.5 : 2.5;
     ctx.translate(
@@ -1020,11 +858,11 @@ export function paint(
     );
   }
 
-  // 1. Handcrafted Room Walls, Floor & Physical Doors
-  drawRoomShell(ctx, run);
-  drawDoors(ctx, run);
+  // 1. Real Venezuelan illustrated arena + Isaac wall framing + Venezuelan doorway arches
+  drawRoomBackdrop(ctx, run, bank);
+  drawVenezuelanDoors(ctx, run, bank);
 
-  // 2. Permanent room battle decals
+  // 2. Permanent combat decals
   for (const d of run.decals) {
     ctx.fillStyle = d.color;
     ctx.globalAlpha = d.alpha;
@@ -1034,7 +872,7 @@ export function paint(
     ctx.globalAlpha = 1;
   }
 
-  // 3. Telegraph attack zones & Sayona shadowless echoes
+  // 3. Enemy attack telegraphs & Sayona shadowless illustrated echoes!
   for (const enemy of run.enemies) {
     if (enemy.windup <= 0) continue;
 
@@ -1054,23 +892,19 @@ export function paint(
       ctx.stroke();
       ctx.setLineDash([]);
     } else if (enemy.kind === "sayona") {
+      const ghostSprite = bank?.enemies.sayona;
       for (const echo of echoes(enemy)) {
-        // Deliberately NO ground shadow — that's how you tell copies from the real Sayona!
+        // Deliberately NO ground shadow — players spot the real Sayona by her dark shadow!
         ctx.save();
-        ctx.globalAlpha = 0.52;
-        ctx.translate(echo.x, echo.y);
-        ctx.fillStyle = "#e9d5ff";
-        ctx.beginPath();
-        ctx.moveTo(-16, 10);
-        ctx.lineTo(-9, -16);
-        ctx.lineTo(9, -16);
-        ctx.lineTo(16, 10);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = "#3b0764";
-        ctx.beginPath();
-        ctx.arc(0, -22, 12, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.globalAlpha = 0.55;
+        if (ready(ghostSprite)) {
+          ctx.drawImage(ghostSprite, echo.x - 46, echo.y - 84, 92, 92);
+        } else {
+          ctx.fillStyle = "#e9d5ff";
+          ctx.beginPath();
+          ctx.arc(echo.x, echo.y - 20, 18, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
     } else if (enemy.kind === "silbon") {
@@ -1085,12 +919,11 @@ export function paint(
         ctx.fill();
         ctx.stroke();
       }
-      // Expanding whistle soundwave rings around El Silbón!
-      const wave = (1 - Math.min(1, enemy.windup)) * 56 + 16;
+      const wave = (1 - Math.min(1, enemy.windup)) * 62 + 18;
       ctx.strokeStyle = isAmbush ? "#facc15" : "#fb923c";
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.arc(enemy.x, enemy.y - 22, wave, 0, Math.PI * 2);
+      ctx.arc(enemy.x, enemy.y - 42, wave, 0, Math.PI * 2);
       ctx.stroke();
     }
   }
@@ -1110,29 +943,31 @@ export function paint(
     ctx.stroke();
   }
 
-  // 5. Physical obstacles & Relic Pedestals
-  for (const obs of rooms[run.room].obstacles) {
-    drawObstacle(ctx, obs, run.time);
-  }
-  drawPedestals(ctx, run, reducedMotion);
-
-  // 6. Depth-sorted actors (Player + Enemies)
-  type DrawEntry = { y: number; draw: () => void };
-  const queue: DrawEntry[] = [
-    { y: run.player.y, draw: () => drawPlayer(ctx, run, reducedMotion) },
+  // 5. Depth-sorted Obstacles, Pedestals, Player & Enemies so entities walk naturally behind/in front of Venezuelan props!
+  type DepthEntry = { y: number; draw: () => void };
+  const depthQueue: DepthEntry[] = [
+    ...rooms[run.room].obstacles.map((obs) => ({
+      y: obs.y + obs.h,
+      draw: () => drawObstacle(ctx, obs, bank, run.time),
+    })),
+    ...run.pedestals.map((ped) => ({
+      y: ped.y + 12,
+      draw: () => drawPedestals(ctx, { ...run, pedestals: [ped] }, reducedMotion),
+    })),
+    { y: run.player.y + 8, draw: () => drawPlayer(ctx, run, bank, reducedMotion) },
     ...run.enemies.map((e) => ({
-      y: e.y,
-      draw: () => drawEnemy(ctx, run, e, reducedMotion),
+      y: e.y + 9,
+      draw: () => drawEnemy(ctx, run, e, bank, reducedMotion),
     })),
   ];
-  queue.sort((a, b) => a.y - b.y);
-  for (const item of queue) item.draw();
+  depthQueue.sort((a, b) => a.y - b.y);
+  for (const item of depthQueue) item.draw();
 
-  // 7. Player shots (Isaac tears / energy orbs with shadows!)
+  // 6. Player projectiles
   for (const shot of run.shots) {
-    ctx.fillStyle = "rgba(0,0,0,0.32)";
+    ctx.fillStyle = "rgba(0,0,0,0.38)";
     ctx.beginPath();
-    ctx.ellipse(shot.x, shot.y + 10, 5, 2.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(shot.x, shot.y + 11, 5, 2.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = shot.color;
@@ -1149,7 +984,7 @@ export function paint(
     ctx.fill();
   }
 
-  // 8. Enemy shots (distinct glowing crimson/violet/bone projectiles)
+  // 7. Enemy projectiles
   for (const es of run.enemyShots) {
     ctx.save();
     ctx.translate(es.x, es.y);
@@ -1177,7 +1012,7 @@ export function paint(
     ctx.restore();
   }
 
-  // 9. Particles
+  // 8. Particles
   for (const p of run.particles) {
     ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
     ctx.fillStyle = p.color;
@@ -1187,7 +1022,7 @@ export function paint(
     ctx.globalAlpha = 1;
   }
 
-  // 10. Jagged Catatumbo lightning bolt from sky
+  // 9. Catatumbo sky lightning bolt
   if (run.lightning > 0 && run.lastStrike) {
     const s = run.lastStrike;
     ctx.strokeStyle = "#e0f2fe";
@@ -1204,14 +1039,14 @@ export function paint(
     }
   }
 
-  // 11. Hurt red border pulse
+  // 10. Hurt border vignette
   if (run.hurtFlash > 0) {
     ctx.strokeStyle = `rgba(244, 63, 94, ${Math.min(0.65, run.hurtFlash * (reducedMotion ? 1.4 : 2.5))})`;
     ctx.lineWidth = 16;
     ctx.strokeRect(0, 0, WIDTH, HEIGHT);
   }
 
-  // 12. In-canvas Isaac HUD (Hearts, Mini-Map, Boss HP Bar, Relic Banner)
+  // 11. In-canvas Isaac HUD
   drawInCanvasHud(ctx, run);
 
   ctx.restore();
