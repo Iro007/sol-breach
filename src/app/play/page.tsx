@@ -1,563 +1,878 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { Transaction, PublicKey } from "@solana/web3.js";
 import {
-  ArrowRight,
-  AudioLines,
-  CircleHelp,
-  DoorOpen,
+  CheckCircle2,
+  Coins,
+  Compass,
+  ExternalLink,
+  Heart,
+  RotateCcw,
+  Shield,
   Sparkles,
+  Store,
   Trophy,
+  Volume2,
   VolumeX,
+  Wallet,
 } from "lucide-react";
-import { Navbar } from "@/components/Navbar";
-import { playSfx } from "@/lib/audio/sfx";
 import {
   ACTION_HZ,
-  choosePath,
+  ActionRun,
   RELICS,
-  rooms,
+  REGIONS,
+  RelicId,
+  choosePath,
+  currentRoom,
+  regionInfo,
   startRun,
-  tick,
-  type Point,
-  type RelicId,
+  step,
 } from "@/lib/game/action";
-import { paint, VIEW_HEIGHT, VIEW_WIDTH } from "@/lib/game/actionView";
+import { VIEW_HEIGHT, VIEW_WIDTH, paint } from "@/lib/game/actionView";
+import { playSfx } from "@/lib/audio/sfx";
+import { useSolanaWallet } from "@/components/SolanaProvider";
+import {
+  buildSettleRunInstruction,
+  buildStartRunInstruction,
+  getExplorerTxUrl,
+  isCustomProgramConfigured,
+} from "@/lib/solana/program";
+import type { MoveLogEntry, RunStatus } from "@/lib/game/types";
 
-const controls = new Set([
-  "w",
-  "a",
-  "s",
-  "d",
-  "arrowup",
-  "arrowdown",
-  "arrowleft",
-  "arrowright",
-  " ",
-  "shift",
-]);
-
-const button = "game-button";
-
-type HudSnapshot = {
+interface UiSnapshot {
+  runId: string;
+  seed: number;
+  callsign: string;
+  region: number;
+  maxFloorReached: number;
+  phase: "play" | "won" | "lost";
+  outcome: "extracted" | "cleared" | "eliminated" | null;
+  score: number;
+  baseScore: number;
+  kills: number;
   hp: number;
   maxHp: number;
   shield: number;
-  score: number;
-  room: number;
-  phase: "fight" | "choice" | "won" | "lost";
-  remaining: number;
+  coins: number;
   relics: RelicId[];
-  pedestalsLeft: number;
-  whistleKind: "far" | "near" | null;
-  warning: boolean;
-};
+  roomKind: string;
+  roomLabel: string;
+  roomHint: string;
+  roomCleared: boolean;
+  moveLog: MoveLogEntry[];
+}
 
-function snapshotOf(run: ReturnType<typeof startRun>): HudSnapshot {
+function makeFreshSeed(): number {
+  return Math.floor(100000 + Math.random() * 899999);
+}
+
+function makeFreshRunId(): string {
+  return `act_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function toSnapshot(r: ActionRun): UiSnapshot {
+  const room = currentRoom(r);
   return {
-    hp: run.hp,
-    maxHp: run.maxHp,
-    shield: run.shield,
-    score: run.score,
-    room: run.room,
-    phase: run.phase,
-    remaining: run.enemies.length,
-    relics: [...run.relics],
-    pedestalsLeft: run.pedestals.length,
-    whistleKind: run.whistleKind,
-    warning: run.enemies.some((e) => e.windup > 0),
+    runId: r.runId,
+    seed: r.seed,
+    callsign: r.callsign,
+    region: r.region,
+    maxFloorReached: r.maxFloorReached,
+    phase: r.phase,
+    outcome: r.outcome,
+    score: r.score,
+    baseScore: r.baseScore,
+    kills: r.kills,
+    hp: r.player.hp,
+    maxHp: r.player.maxHp,
+    shield: r.player.shield,
+    coins: r.player.coins,
+    relics: [...r.relics],
+    roomKind: room.kind,
+    roomLabel: room.label,
+    roomHint: room.hint,
+    roomCleared: room.cleared,
+    moveLog: [...r.moveLog],
   };
 }
 
 export default function PlayPage() {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const run = useRef<ReturnType<typeof startRun> | null>(null);
-  const keys = useRef(new Set<string>());
-  const pointer = useRef<{ aim?: Point; down: boolean }>({ down: false });
-  const dodge = useRef(false);
+  const { publicKey, connected, connect, sendTransaction } = useSolanaWallet();
+  const customProgramReady = isCustomProgramConfigured();
 
-  const [muted, setMuted] = useState(false);
-  const [volume, setVolume] = useState(0.75);
-  const [motionSetting, setMotionSetting] = useState<boolean | null>(null);
-  const [systemReduced, setSystemReduced] = useState(false);
-  const [help, setHelp] = useState(false);
-  const [status, setStatus] = useState<HudSnapshot | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const runRef = useRef<ActionRun>(startRun(104729, "ChamoRunner", makeFreshRunId()));
+  const keysRef = useRef<Set<string>>(new Set());
+  const mouseAimRef = useRef<{ active: boolean; x: number; y: number }>({
+    active: false,
+    x: 0,
+    y: 0,
+  });
+  const dashQueuedRef = useRef(false);
+  const joyRef = useRef<{ mx: number; my: number }>({ mx: 0, my: 0 });
+  const touchShootRef = useRef<{ ax: number; ay: number }>({ ax: 0, ay: 0 });
 
-  const reducedMotion = motionSetting ?? systemReduced;
+  const [ui, setUi] = useState<UiSnapshot>(() => toSnapshot(runRef.current));
+  const [callsign, setCallsign] = useState("ChamoRunner");
+  const [soundOn, setSoundOn] = useState(true);
+  const [volume, setVolume] = useState(0.55);
+  const [reducedMotion, setReducedMotion] = useState(false);
 
+  // Solana Devnet & Leaderboard persistence state for active run
+  const [startTxSig, setStartTxSig] = useState<string | null>(null);
+  const [settleTxSig, setSettleTxSig] = useState<string | null>(null);
+  const [pendingSettleTx, setPendingSettleTx] = useState<string | null>(null);
+  const [savedToLeaderboard, setSavedToLeaderboard] = useState(false);
+  const [txBusy, setTxBusy] = useState(false);
+  const [txNotice, setTxNotice] = useState<string | null>(null);
+  const [txError, setTxError] = useState<string | null>(null);
+
+  const resetLocalRun = useCallback(
+    (seed = makeFreshSeed(), customRunId = makeFreshRunId(), name = callsign) => {
+      const fresh = startRun(seed, name.trim() || "ChamoRunner", customRunId);
+      runRef.current = fresh;
+      setUi(toSnapshot(fresh));
+      setStartTxSig(null);
+      setSettleTxSig(null);
+      setPendingSettleTx(null);
+      setSavedToLeaderboard(false);
+      setTxNotice(null);
+      setTxError(null);
+    },
+    [callsign]
+  );
+
+  // Sealed on-chain run start (optional 0 SOL entry fee, records Seed + PDA)
+  const handleStartOnChain = useCallback(async () => {
+    setTxError(null);
+    setTxNotice(null);
+    if (!connected || !publicKey) {
+      await connect();
+      return;
+    }
+    setTxBusy(true);
+    try {
+      const seed = makeFreshSeed();
+      const runId = makeFreshRunId();
+      const safeName = callsign.trim().slice(0, 20) || "ChamoRunner";
+      const pk = new PublicKey(publicKey);
+      const ix = await buildStartRunInstruction({
+        player: pk,
+        runId,
+        seed,
+        callsign: safeName,
+        isAiAgent: false,
+        stakeWager: false,
+      });
+      const sig = await sendTransaction(new Transaction().add(ix));
+
+      const res = await fetch("/api/runs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          callsign: safeName,
+          playerWallet: publicKey,
+          startTxSig: sig,
+          runId,
+          seed,
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        throw new Error(data.error || "No se pudo registrar el inicio en el servidor.");
+      }
+
+      resetLocalRun(seed, runId, safeName);
+      setStartTxSig(sig);
+      setTxNotice("Semilla sellada en Solana Devnet. ¡A brechar!");
+    } catch (err) {
+      setTxError(
+        err instanceof Error ? err.message : "No se pudo sellar el inicio en Devnet."
+      );
+    } finally {
+      setTxBusy(false);
+    }
+  }, [callsign, connect, connected, publicKey, resetLocalRun, sendTransaction]);
+
+  // Finish on server (Supabase leaderboard) + settle on Solana Devnet (with retry-safe pendingSettleTx)
+  const persistFinishedActionRun = useCallback(
+    async (snap: UiSnapshot): Promise<void> => {
+      const status: RunStatus =
+        snap.outcome === "cleared"
+          ? "cleared"
+          : snap.outcome === "extracted"
+            ? "extracted"
+            : "eliminated";
+      const reg = regionInfo(snap.region);
+      const summary = `${status === "eliminated" ? "Caído" : "Asegurado"} en ${reg.name} (${reg.mult}×) · ${snap.score} pts · ${snap.relics.length} reliquias`;
+
+      const res = await fetch(`/api/runs/${snap.runId}/finish-action`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          callsign: snap.callsign,
+          seed: snap.seed,
+          playerWallet: publicKey,
+          status,
+          floor: snap.region,
+          maxFloorReached: snap.maxFloorReached,
+          score: snap.score,
+          kills: snap.kills,
+          moveLog: snap.moveLog,
+          summary,
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        throw new Error(data.error || "No se pudo guardar la partida en el servidor.");
+      }
+      setSavedToLeaderboard(true);
+    },
+    [publicKey]
+  );
+
+  const handlePublishOrSettle = useCallback(async () => {
+    setTxError(null);
+    setTxNotice(null);
+    const snap = toSnapshot(runRef.current);
+    if (snap.phase === "play") return;
+
+    setTxBusy(true);
+    try {
+      await persistFinishedActionRun(snap);
+
+      // If run was NOT started on-chain, saving to Supabase Leaderboard completes the action cleanly.
+      if (!startTxSig || !publicKey) {
+        setTxNotice("Partida guardada en el Leaderboard global.");
+        return;
+      }
+
+      // If run WAS started on-chain, settle_run on Devnet (or confirm existing pendingSettleTx without duplicate signing)
+      let sig = pendingSettleTx;
+      if (!sig) {
+        const pk = new PublicKey(publicKey);
+        const status: RunStatus =
+          snap.outcome === "cleared"
+            ? "cleared"
+            : snap.outcome === "extracted"
+              ? "extracted"
+              : "eliminated";
+        const ix = await buildSettleRunInstruction({
+          player: pk,
+          signer: pk,
+          runId: snap.runId,
+          status,
+          floorReached: snap.maxFloorReached,
+          finalScore: snap.score,
+          turnsTaken: snap.moveLog.length,
+          moveLog: snap.moveLog,
+        });
+        sig = await sendTransaction(new Transaction().add(ix));
+        setPendingSettleTx(sig);
+      }
+
+      const confirmRes = await fetch(`/api/runs/${snap.runId}/settle`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ signature: sig }),
+      });
+      const confirmData = (await confirmRes.json()) as { error?: string };
+      if (!confirmRes.ok) {
+        throw new Error(
+          confirmData.error ||
+            "Transacción enviada a Devnet pero aún confirmando. Reintenta sin firmar de nuevo."
+        );
+      }
+
+      setSettleTxSig(sig);
+      setPendingSettleTx(null);
+      setTxNotice("Récord liquidado y verificado en Solana Devnet.");
+    } catch (err) {
+      setTxError(err instanceof Error ? err.message : "Error al guardar o liquidar.");
+    } finally {
+      setTxBusy(false);
+    }
+  }, [pendingSettleTx, persistFinishedActionRun, publicKey, sendTransaction, startTxSig]);
+
+  // Keyboard listeners
   useEffect(() => {
-    const preference = matchMedia("(prefers-reduced-motion: reduce)");
-    const sync = () => setSystemReduced(preference.matches);
-    sync();
-    preference.addEventListener("change", sync);
-    return () => preference.removeEventListener("change", sync);
-  }, []);
+    const down = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      if (
+        ["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k) &&
+        document.activeElement?.tagName !== "INPUT"
+      ) {
+        e.preventDefault();
+      }
+      if ((k === "shift" || k === " ") && document.activeElement?.tagName !== "INPUT") {
+        dashQueuedRef.current = true;
+      }
+      if (k === "enter" && runRef.current.phase !== "play") {
+        resetLocalRun();
+        return;
+      }
+      keysRef.current.add(k);
+    };
+    const up = (e: KeyboardEvent) => {
+      keysRef.current.delete(e.key.toLowerCase());
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+    };
+  }, [resetLocalRun]);
 
+  // Fixed-timestep simulation + canvas render loop
   useEffect(() => {
-    const context = canvas.current?.getContext("2d");
-    if (!context) return;
-    const preview = startRun(2099);
-    let frame = 0;
-    let previous = performance.now();
-    let accumulator = 0;
-    const dt = 1 / ACTION_HZ;
-    let published = "";
+    let raf = 0;
+    let last = performance.now();
+    let acc = 0;
+    const DT = 1 / ACTION_HZ;
+    let uiTimer = 0;
+    let lastPhase = runRef.current.phase;
 
-    const clear = () => {
-      keys.current.clear();
-      pointer.current.down = false;
-      dodge.current = false;
-      accumulator = 0;
-    };
+    const frame = (now: number) => {
+      const elapsed = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      acc += elapsed;
 
-    const keyDown = (event: KeyboardEvent) => {
-      const key = event.key.toLowerCase();
-      if (!controls.has(key) || help) return;
-      const activePhase = run.current?.phase;
-      if (activePhase !== "fight" && activePhase !== "choice") return;
-      if (event.target instanceof HTMLButtonElement && key === " ") return;
-      event.preventDefault();
-      keys.current.add(key);
-      if (key === "shift" && !event.repeat) dodge.current = true;
-    };
+      const keys = keysRef.current;
+      const typing = document.activeElement?.tagName === "INPUT";
+      let mx = joyRef.current.mx;
+      let my = joyRef.current.my;
+      if (!typing) {
+        if (keys.has("a")) mx -= 1;
+        if (keys.has("d")) mx += 1;
+        if (keys.has("w")) my -= 1;
+        if (keys.has("s")) my += 1;
+      }
 
-    const keyUp = (event: KeyboardEvent) => {
-      keys.current.delete(event.key.toLowerCase());
-    };
+      let ax = touchShootRef.current.ax;
+      let ay = touchShootRef.current.ay;
+      if (!typing) {
+        if (keys.has("arrowleft")) ax -= 1;
+        if (keys.has("arrowright")) ax += 1;
+        if (keys.has("arrowup")) ay -= 1;
+        if (keys.has("arrowdown")) ay += 1;
+      }
 
-    const render = (now: number) => {
-      const active = run.current;
-      if (active && !document.hidden && !help) {
-        const prevShot = active.events.shotCount;
-        const prevDash = active.events.dashCount;
-        const prevPickup = active.events.pickupCount;
-        const prevDoor = active.events.doorCount;
-        const prevWhistleFar = active.events.whistleFarCount;
-        const prevWhistleNear = active.events.whistleNearCount;
-        const prevKill = active.events.killCount;
-        const prevHp = active.hp;
-        const prevPhase = active.phase;
+      if (ax === 0 && ay === 0 && mouseAimRef.current.active) {
+        const p = runRef.current.player;
+        ax = mouseAimRef.current.x - p.x;
+        ay = mouseAimRef.current.y - p.y;
+      }
 
-        const pressed = keys.current;
-        const moveX = Number(pressed.has("d")) - Number(pressed.has("a"));
-        const moveY = Number(pressed.has("s")) - Number(pressed.has("w"));
-        const shootX =
-          Number(pressed.has("arrowright")) - Number(pressed.has("arrowleft"));
-        const shootY =
-          Number(pressed.has("arrowdown")) - Number(pressed.has("arrowup"));
+      const dash = dashQueuedRef.current;
+      dashQueuedRef.current = false;
 
-        accumulator += Math.min(0.1, Math.max(0, (now - previous) / 1000));
-        while (accumulator >= dt) {
-          tick(
-            active,
-            {
-              move: { x: moveX, y: moveY },
-              shootDir: shootX || shootY ? { x: shootX, y: shootY } : undefined,
-              aim: pointer.current.down ? pointer.current.aim : undefined,
-              fire: pointer.current.down || pressed.has(" ") || Boolean(shootX || shootY),
-              dodge: dodge.current,
-            },
-            dt
-          );
-          dodge.current = false;
-          accumulator -= dt;
+      while (acc >= DT) {
+        step(runRef.current, { mx, my, ax, ay, dash }, DT);
+        acc -= DT;
+      }
+
+      if (runRef.current.events.length > 0) {
+        for (const ev of runRef.current.events) {
+          playSfx(ev as Parameters<typeof playSfx>[0], soundOn, volume);
         }
+        runRef.current.events = [];
+      }
 
-        if (active.events.shotCount > prevShot) playSfx("shoot", !muted, volume);
-        if (active.events.dashCount > prevDash) playSfx("dash", !muted, volume);
-        if (active.events.pickupCount > prevPickup) playSfx("pickup", !muted, volume);
-        if (active.events.doorCount > prevDoor) playSfx("door", !muted, volume);
-        if (active.events.whistleFarCount > prevWhistleFar) playSfx("whistle", !muted, volume);
-        if (active.events.whistleNearCount > prevWhistleNear) playSfx("whistle_near", !muted, volume);
-        if (active.events.killCount > prevKill) playSfx("scan", !muted, volume);
-        if (active.hp < prevHp) playSfx(active.hp <= 0 ? "dead" : "hit", !muted, volume);
-        if (prevPhase !== "won" && active.phase === "won") playSfx("extract", !muted, volume);
-
-        const next = snapshotOf(active);
-        const signature = JSON.stringify(next);
-        if (signature !== published) {
-          published = signature;
-          setStatus(next);
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          paint(ctx, runRef.current, reducedMotion);
         }
       }
 
-      paint(context, active ?? preview, false, reducedMotion);
-      previous = now;
-      frame = requestAnimationFrame(render);
+      uiTimer += elapsed;
+      if (uiTimer >= 0.1 || runRef.current.phase !== lastPhase) {
+        uiTimer = 0;
+        lastPhase = runRef.current.phase;
+        setUi(toSnapshot(runRef.current));
+      }
+
+      raf = requestAnimationFrame(frame);
     };
 
-    frame = requestAnimationFrame(render);
-    window.addEventListener("keydown", keyDown);
-    window.addEventListener("keyup", keyUp);
-    window.addEventListener("blur", clear);
-    document.addEventListener("visibilitychange", clear);
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [reducedMotion, soundOn, volume]);
 
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("keydown", keyDown);
-      window.removeEventListener("keyup", keyUp);
-      window.removeEventListener("blur", clear);
-      document.removeEventListener("visibilitychange", clear);
-      clear();
-    };
-  }, [help, muted, reducedMotion, volume]);
+  const reg = regionInfo(ui.region);
+  const nextReg = ui.region < 5 ? regionInfo(ui.region + 1) : null;
+  const inClearedBossRoom =
+    ui.phase === "play" && ui.roomKind === "boss" && ui.roomCleared;
 
-  const start = () => {
-    run.current = startRun();
-    keys.current.clear();
-    pointer.current.down = false;
-    dodge.current = false;
-    setStatus(snapshotOf(run.current));
-    playSfx("door", !muted, volume);
-    canvas.current?.focus();
+  const updateMouseAim = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    mouseAimRef.current.x = ((e.clientX - rect.left) / rect.width) * VIEW_WIDTH;
+    mouseAimRef.current.y = ((e.clientY - rect.top) / rect.height) * VIEW_HEIGHT;
   };
-
-  const choose = (deeper: boolean) => {
-    if (!run.current) return;
-    choosePath(run.current, deeper);
-    setStatus(snapshotOf(run.current));
-    playSfx(deeper ? "door" : "extract", !muted, volume);
-    if (deeper) canvas.current?.focus();
-  };
-
-  const roomIndex = status?.room ?? 0;
-  const room = rooms[roomIndex];
-  const nextRoom = rooms[roomIndex + 1];
-
-  const getSilbonWarning = () => {
-    if (!status?.warning) return null;
-    if (roomIndex === 0) return "¡Esquiva la embestida del Moto-pirata!";
-    if (roomIndex === 1) return "¡La Sayona real es la única con sombra en el suelo!";
-    if (roomIndex === 2) return "¡Esquiva las cruces espirituales de Sorte!";
-    if (roomIndex === 3) return "¡Sal de los círculos azules antes del rayo!";
-    if (status.whistleKind === "far") {
-      return "Silbido lejano... ¡EL SILBÓN ESTÁ ENCIMA DE TI! ¡Esquiva!";
-    }
-    return "Silbido fuerte · ¡Ráfaga de huesos a distancia!";
-  };
-
-  const warningText = getSilbonWarning();
 
   return (
-    <div className="min-h-screen cyber-grid-bg">
-      <Navbar />
-      <main className="mx-auto max-w-5xl px-3 py-5 sm:px-4 sm:py-7">
-        {/* Header Bar */}
-        <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+    <div className="mx-auto max-w-6xl space-y-4">
+      {/* Top Bar: Identity, Quick Controls & Solana Devnet Entry */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/75 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-3">
           <div>
-            <p className="game-kicker">
-              {room.region} · SALA {roomIndex + 1}/{rooms.length} · {room.multiplier}× PTS
-            </p>
-            <h1 className="game-title text-2xl sm:text-4xl">{room.name}</h1>
-            <p className="mt-0.5 text-xs text-slate-400">{room.lore}</p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2" aria-label="Opciones de partida">
-            <div className="flex items-center gap-1.5 rounded-[0.4rem] border border-[#f0d7a436] bg-[#191920] px-2">
-              <button
-                className="p-1.5 text-[#eee3cc]"
-                aria-label={muted ? "Activar sonido" : "Silenciar"}
-                aria-pressed={muted}
-                onClick={() => setMuted(!muted)}
-              >
-                {muted ? <VolumeX size={16} /> : <AudioLines size={16} />}
-              </button>
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.05}
-                value={muted ? 0 : volume}
-                aria-label="Volumen"
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  setVolume(v);
-                  if (v > 0 && muted) setMuted(false);
-                }}
-                className="h-1.5 w-16 cursor-pointer accent-[#ffca87]"
-              />
+            <div className="flex items-center gap-2">
+              <span className="rounded bg-amber-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
+                PISO {ui.region}/5 · {reg.mult}×
+              </span>
+              <h1 className="text-base font-black text-white sm:text-lg">
+                {reg.name}
+              </h1>
             </div>
-
-            <button
-              className={button}
-              aria-pressed={reducedMotion}
-              onClick={() => setMotionSetting(!reducedMotion)}
-            >
-              {reducedMotion ? "Mov. reducido: ON" : "Mov. reducido"}
-            </button>
-
-            <button
-              className={button}
-              aria-label="Controles y ayuda"
-              aria-expanded={help}
-              onClick={() => setHelp(!help)}
-            >
-              <CircleHelp size={16} />
-            </button>
+            <p className="text-xs text-slate-400">
+              {ui.roomLabel} · {ui.roomHint}
+            </p>
           </div>
         </div>
 
-        {/* Main Isaac Canvas Stage */}
-        <div className="game-stage relative overflow-hidden rounded-xl border border-[#f0d7a436]">
-          <canvas
-            ref={canvas}
-            width={VIEW_WIDTH}
-            height={VIEW_HEIGHT}
-            tabIndex={0}
-            aria-label="Arena estilo Binding of Isaac. WASD para moverte, Flechas o clic para disparar, Shift para esquivar."
-            className="block h-auto w-full touch-none focus-visible:outline-2 focus-visible:outline-emerald-300"
-            onContextMenu={(e) => {
-              e.preventDefault();
-              if (run.current?.phase === "fight" || run.current?.phase === "choice") {
-                dodge.current = true;
-              }
-            }}
-            onPointerDown={(event) => {
-              if (event.button === 2) return;
-              const phase = run.current?.phase;
-              if (phase !== "fight" && phase !== "choice") return;
-              const bounds = event.currentTarget.getBoundingClientRect();
-              pointer.current = {
-                down: true,
-                aim: {
-                  x: ((event.clientX - bounds.left) * VIEW_WIDTH) / bounds.width,
-                  y: ((event.clientY - bounds.top) * VIEW_HEIGHT) / bounds.height,
-                },
-              };
-              event.currentTarget.setPointerCapture(event.pointerId);
-            }}
-            onPointerMove={(event) => {
-              if (!pointer.current.down) return;
-              const bounds = event.currentTarget.getBoundingClientRect();
-              pointer.current.aim = {
-                x: ((event.clientX - bounds.left) * VIEW_WIDTH) / bounds.width,
-                y: ((event.clientY - bounds.top) * VIEW_HEIGHT) / bounds.height,
-              };
-            }}
-            onLostPointerCapture={() => {
-              pointer.current.down = false;
-            }}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Audio controls */}
+          <button
+            onClick={() => setSoundOn((v) => !v)}
+            className="rounded-lg border border-slate-700 bg-slate-950 p-2 text-slate-300 hover:border-cyan-500/50 hover:text-cyan-300"
+            title={soundOn ? "Silenciar sonido" : "Activar sonido"}
+          >
+            {soundOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+          </button>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={volume}
+            onChange={(e) => setVolume(Number(e.target.value))}
+            aria-label="Volumen"
+            className="w-16 accent-cyan-400"
           />
+          <button
+            onClick={() => setReducedMotion((v) => !v)}
+            className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
+              reducedMotion
+                ? "border-cyan-500/50 bg-cyan-500/15 text-cyan-200"
+                : "border-slate-700 bg-slate-950 text-slate-400"
+            }`}
+          >
+            Mov. reducido
+          </button>
+          <button
+            onClick={() => resetLocalRun()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-500"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Nueva partida
+          </button>
+        </div>
+      </div>
 
-          {/* Live Combat Telegraph Alert */}
-          {warningText && status?.phase === "fight" && (
-            <p className="pointer-events-none absolute inset-x-0 bottom-3 text-center text-xs font-bold tracking-wide text-amber-200 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] sm:text-sm">
-              {warningText}
-            </p>
-          )}
+      {/* Main Arena + Dungeon Sidebar */}
+      <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
+        {/* Interactive Canvas Column */}
+        <div className="space-y-3">
+          <div className="relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 shadow-2xl">
+            <canvas
+              ref={canvasRef}
+              width={VIEW_WIDTH}
+              height={VIEW_HEIGHT}
+              onMouseDown={(e) => {
+                if (e.button === 2) {
+                  dashQueuedRef.current = true;
+                  return;
+                }
+                mouseAimRef.current.active = true;
+                updateMouseAim(e);
+              }}
+              onMouseMove={updateMouseAim}
+              onMouseUp={() => {
+                mouseAimRef.current.active = false;
+              }}
+              onMouseLeave={() => {
+                mouseAimRef.current.active = false;
+              }}
+              onContextMenu={(e) => e.preventDefault()}
+              className="aspect-[860/520] w-full cursor-crosshair select-none touch-none"
+            />
 
-          {/* Non-blocking bottom choice strip when doors are open so you can STILL walk to pedestals & doors! */}
-          {status?.phase === "choice" && !help && (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-emerald-500/35 bg-[#0e1418]/95 px-4 py-2.5 text-xs">
-              <div className="flex items-center gap-2 text-emerald-200">
-                <DoorOpen className="h-4 w-4 shrink-0 text-emerald-400" />
-                <span>
-                  {status.pedestalsLeft > 0
-                    ? "Camina a 1 pedestal para recoger tu Reliquia venezolana, luego cruza una puerta arriba."
-                    : `Reliquia equipada. Cruza la puerta dorada (Extraer ${status.score} pts) o la puerta derecha (${nextRoom?.name} · ${nextRoom?.multiplier}×).`}
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button className={button} onClick={() => choose(false)}>
-                  Extraer ({status.score} pts)
-                </button>
-                {nextRoom && (
-                  <button className="game-cta" onClick={() => choose(true)}>
-                    {nextRoom.region} · {nextRoom.multiplier}× <ArrowRight size={14} />
+            {/* Direct Quick-Choice Buttons when Boss is cleared (in addition to walking through North Doors!) */}
+            {inClearedBossRoom && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-slate-900/95 px-4 py-2.5">
+                <div className="text-xs text-slate-200">
+                  <span className="font-bold text-amber-300">¡Jefe vencido!</span>{" "}
+                  Camina hacia el Teleférico/Portal arriba o elige directo:
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => choosePath(runRef.current, "extract")}
+                    className="rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400"
+                  >
+                    EXTRAER ({reg.mult}× · {ui.score} pts)
                   </button>
-                )}
+                  {nextReg && (
+                    <button
+                      onClick={() => choosePath(runRef.current, "next")}
+                      className="rounded-lg border border-cyan-400/50 bg-cyan-500/20 px-3 py-1.5 text-xs font-bold text-cyan-200 hover:bg-cyan-500/30"
+                    >
+                      BAJAR AL PISO {ui.region + 1} ({nextReg.mult}×)
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Start / Victory / Loss / Help Overlay */}
-          {(!status || status.phase === "won" || status.phase === "lost" || help) && (
-            <div className="game-scrim absolute inset-0 grid place-items-center overflow-auto p-4 text-center">
-              <div className="max-w-lg space-y-3 rounded-2xl border border-[#f0d7a436] bg-[#12101af0] p-6 shadow-2xl">
-                <p className="game-kicker">
-                  {help
-                    ? "Controles estilo The Binding of Isaac"
-                    : status?.phase === "won"
-                      ? "Incursión completada"
-                      : status?.phase === "lost"
-                        ? "Caíste en combate"
-                        : "Toda Venezuela · Roguelike de Acción"}
-                </p>
-
-                <h2 className="game-title text-3xl sm:text-5xl">
-                  {help
-                    ? "Cómo jugar"
-                    : status?.phase === "won"
-                      ? "Botín Asegurado"
-                      : status?.phase === "lost"
-                        ? "Perdiste el Botín"
-                        : "SOL BREACH"}
-                </h2>
-
-                {help ? (
-                  <div className="space-y-2 text-left text-xs leading-relaxed text-slate-200 sm:text-sm">
-                    <p>
-                      • <strong>WASD</strong>: Moverte con inercia real (esquiva balas y usa cajas/piedras de cobertura).
-                    </p>
-                    <p>
-                      • <strong>Flechas</strong> o <strong>Clic sostenido</strong> (o Espacio): Disparar con herencia de movimiento estilo Isaac.
-                    </p>
-                    <p>
-                      • <strong>Shift</strong> o <strong>Clic derecho</strong>: Dash invulnerable para cruzar ataques.
-                    </p>
-                    <p>
-                      • <strong>Reliquias y Puertas</strong>: Al limpiar una sala aparecen 2 reliquias de Venezuela en pedestales; elige 1 y camina por la puerta <strong>Extraer</strong> o <strong>Seguir</strong> (1× → 10× pts).
-                    </p>
-                    <div className="pt-2 text-center">
-                      <button
-                        className="game-cta"
-                        onClick={() => {
-                          setHelp(false);
-                          canvas.current?.focus();
-                        }}
-                      >
-                        Volver a la sala
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    {status?.phase === "won" ? (
-                      <div className="space-y-1">
-                        <p className="inline-flex items-center gap-1.5 font-mono text-lg font-black text-amber-300">
-                          <Trophy size={18} /> {status.score.toLocaleString()} puntos asegurados
-                        </p>
-                        <p className="text-xs text-slate-300">
-                          Reliquias recolectadas: {status.relics.length} · Regiones superadas: {roomIndex + 1}/5
-                        </p>
-                      </div>
-                    ) : status?.phase === "lost" ? (
-                      <p className="text-xs text-rose-200 sm:text-sm">
-                        Caíste en <strong>{room.name}</strong> ({room.region}) y perdiste el botín no extraído.
-                      </p>
+            {/* Game Over / Victory Overlay */}
+            {ui.phase !== "play" && (
+              <div className="absolute inset-0 flex items-center justify-center bg-slate-950/82 p-4 backdrop-blur-sm">
+                <div className="w-full max-w-md space-y-4 rounded-2xl border border-slate-700 bg-slate-900 p-5 text-center shadow-2xl">
+                  <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-slate-700 bg-slate-950 px-3 py-1 text-xs font-semibold text-amber-300">
+                    {ui.phase === "won" ? (
+                      <>
+                        <Trophy className="h-3.5 w-3.5 text-amber-400" />
+                        {ui.outcome === "cleared"
+                          ? "¡BRECHA COMPLETADA · 10×!"
+                          : `EXTRACCIÓN SEGURA · ${reg.mult}×`}
+                      </>
                     ) : (
-                      <p className="text-xs leading-relaxed text-slate-300 sm:text-sm">
-                        Recorre 5 regiones de Venezuela desde <strong>Chacaíto</strong> hasta{" "}
-                        <strong>El Llano del Silbón</strong>. Recoge reliquias de todo el país en pedestales y decide tras cada puerta: <strong>Extraer</strong> o arriesgar por <strong>10× puntos</strong>.
-                      </p>
+                      <>CAÍDO EN {reg.name.toUpperCase()}</>
+                    )}
+                  </div>
+
+                  <div className="text-4xl font-black text-white">
+                    {ui.score.toLocaleString()} pts
+                  </div>
+                  <p className="text-xs text-slate-400">
+                    Piso máximo: {ui.maxFloorReached}/5 · Bajas: {ui.kills} ·
+                    Chavitos: {ui.coins} · Reliquias: {ui.relics.length}
+                  </p>
+
+                  {/* On-chain Settlement / Leaderboard Action */}
+                  <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/80 p-3 text-left">
+                    {startTxSig && (
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-emerald-300">Inicio en Devnet:</span>
+                        <a
+                          href={getExplorerTxUrl(startTxSig)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 font-mono text-cyan-300 underline"
+                        >
+                          {startTxSig.slice(0, 8)}...
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      </div>
                     )}
 
-                    <div className="flex flex-wrap justify-center gap-2 pt-2">
-                      <button className="game-cta" onClick={start}>
-                        {status ? "Nueva incursión" : "Entrar a Chacaíto"} <ArrowRight size={16} />
+                    {settleTxSig ? (
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="inline-flex items-center gap-1 font-semibold text-emerald-300">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Liquidado en Explorer:
+                        </span>
+                        <a
+                          href={getExplorerTxUrl(settleTxSig)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 font-mono text-emerald-300 underline"
+                        >
+                          {settleTxSig.slice(0, 8)}...
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={handlePublishOrSettle}
+                        disabled={txBusy || (!startTxSig && savedToLeaderboard)}
+                        className="w-full rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2 text-xs font-bold text-slate-950 transition hover:brightness-110 disabled:opacity-50"
+                      >
+                        {txBusy
+                          ? "Procesando..."
+                          : pendingSettleTx
+                            ? "Reintentar confirmación en Devnet (sin duplicar TX)"
+                            : startTxSig
+                              ? "Liquidar récord en Solana Devnet"
+                              : savedToLeaderboard
+                                ? "Guardado en Leaderboard ✓"
+                                : "Publicar récord en Leaderboard"}
                       </button>
-                      <Link href="/tactical" className={button}>
-                        Modo Táctico (Byte &amp; Devnet)
-                      </Link>
-                    </div>
-                  </>
-                )}
+                    )}
+
+                    {txNotice && (
+                      <p className="text-[11px] text-emerald-300">{txNotice}</p>
+                    )}
+                    {txError && (
+                      <p className="text-[11px] text-rose-300">{txError}</p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap justify-center gap-2 pt-1">
+                    <button
+                      onClick={() => resetLocalRun()}
+                      className="rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400"
+                    >
+                      Jugar otra (Enter)
+                    </button>
+                    <Link
+                      href="/#partidas-byte"
+                      className="rounded-xl border border-slate-700 bg-slate-950 px-4 py-2 text-xs font-semibold text-slate-200 hover:border-cyan-500/50"
+                    >
+                      Ver Leaderboard
+                    </Link>
+                  </div>
+                </div>
               </div>
-            </div>
-          )}
-        </div>
-
-        {/* Mobile Touch Controls */}
-        <div
-          className="mt-3 hidden flex-wrap justify-center gap-2 pointer-coarse:flex"
-          aria-label="Controles táctiles"
-        >
-          {[
-            ["←", "a"],
-            ["↑", "w"],
-            ["↓", "s"],
-            ["→", "d"],
-            ["Disparar", " "],
-            ["Esquivar", "shift"],
-          ].map(([label, key]) => (
-            <button
-              key={key}
-              className={button + " touch-none"}
-              onPointerDown={(event) => {
-                event.currentTarget.setPointerCapture(event.pointerId);
-                keys.current.add(key);
-                if (key === "shift") dodge.current = true;
-              }}
-              onLostPointerCapture={() => keys.current.delete(key)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {/* Códice de Reliquias de Toda Venezuela */}
-        <section className="mt-5 rounded-xl border border-[#6a5343]/60 bg-[#121119]/95 p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-amber-300" />
-              <h2 className="text-sm font-bold uppercase tracking-wider text-[#fff2cf]">
-                Códice de Reliquias de Venezuela ({status?.relics.length ?? 0}/{RELICS.length})
-              </h2>
-            </div>
-            <Link href="/tactical" className="text-xs text-emerald-300 underline">
-              Modo Táctico de Byte Arena &amp; Solana Devnet →
-            </Link>
+            )}
           </div>
 
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            {RELICS.map((relic) => {
-              const owned = status?.relics.includes(relic.id) ?? false;
+          {/* Mobile Touch Controls */}
+          <div className="grid grid-cols-3 gap-2 sm:hidden">
+            <div className="grid grid-cols-3 gap-1 rounded-xl border border-slate-800 bg-slate-900/80 p-2">
+              <div />
+              <button
+                onTouchStart={() => (joyRef.current.my = -1)}
+                onTouchEnd={() => (joyRef.current.my = 0)}
+                className="rounded bg-slate-800 py-2 text-xs font-bold text-white"
+              >
+                ↑
+              </button>
+              <div />
+              <button
+                onTouchStart={() => (joyRef.current.mx = -1)}
+                onTouchEnd={() => (joyRef.current.mx = 0)}
+                className="rounded bg-slate-800 py-2 text-xs font-bold text-white"
+              >
+                ←
+              </button>
+              <button
+                onTouchStart={() => (joyRef.current.my = 1)}
+                onTouchEnd={() => (joyRef.current.my = 0)}
+                className="rounded bg-slate-800 py-2 text-xs font-bold text-white"
+              >
+                ↓
+              </button>
+              <button
+                onTouchStart={() => (joyRef.current.mx = 1)}
+                onTouchEnd={() => (joyRef.current.mx = 0)}
+                className="rounded bg-slate-800 py-2 text-xs font-bold text-white"
+              >
+                →
+              </button>
+            </div>
+            <button
+              onTouchStart={() => {
+                dashQueuedRef.current = true;
+              }}
+              className="rounded-xl border border-cyan-500/40 bg-cyan-500/15 font-bold text-cyan-200"
+            >
+              ESQUIVA
+            </button>
+            <div className="grid grid-cols-3 gap-1 rounded-xl border border-slate-800 bg-slate-900/80 p-2">
+              <div />
+              <button
+                onTouchStart={() => (touchShootRef.current.ay = -1)}
+                onTouchEnd={() => (touchShootRef.current.ay = 0)}
+                className="rounded bg-rose-900/60 py-2 text-xs font-bold text-white"
+              >
+                ▲
+              </button>
+              <div />
+              <button
+                onTouchStart={() => (touchShootRef.current.ax = -1)}
+                onTouchEnd={() => (touchShootRef.current.ax = 0)}
+                className="rounded bg-rose-900/60 py-2 text-xs font-bold text-white"
+              >
+                ◀
+              </button>
+              <button
+                onTouchStart={() => (touchShootRef.current.ay = 1)}
+                onTouchEnd={() => (touchShootRef.current.ay = 0)}
+                className="rounded bg-rose-900/60 py-2 text-xs font-bold text-white"
+              >
+                ▼
+              </button>
+              <button
+                onTouchStart={() => (touchShootRef.current.ax = 1)}
+                onTouchEnd={() => (touchShootRef.current.ax = 0)}
+                className="rounded bg-rose-900/60 py-2 text-xs font-bold text-white"
+              >
+                ▶
+              </button>
+            </div>
+          </div>
+
+          {/* 5-Region Push-Your-Luck Route Bar */}
+          <div className="grid grid-cols-5 gap-2">
+            {REGIONS.map((r) => {
+              const active = r.n === ui.region;
+              const passed = r.n < ui.region;
               return (
                 <div
-                  key={relic.id}
-                  className={`rounded-lg border p-2.5 transition ${
-                    owned
-                      ? "border-amber-400/60 bg-amber-500/10"
-                      : "border-slate-800/90 bg-slate-950/60 opacity-65"
+                  key={r.n}
+                  className={`rounded-xl border px-2.5 py-2 text-xs transition ${
+                    active
+                      ? "border-amber-400/70 bg-amber-500/15 text-amber-100"
+                      : passed
+                        ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-200"
+                        : "border-slate-800 bg-slate-900/60 text-slate-400"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1">
-                    <span
-                      className="text-xs font-bold"
-                      style={{ color: owned ? relic.color : "#cbd5e1" }}
-                    >
-                      {relic.name}
-                    </span>
-                    <span className="rounded bg-black/50 px-1.5 py-0.5 font-mono text-[9px] text-slate-400">
-                      {relic.region}
-                    </span>
+                  <div className="flex items-center justify-between font-mono text-[10px] font-bold">
+                    <span>P{r.n}</span>
+                    <span>{r.mult}×</span>
                   </div>
-                  <p className="mt-1 text-[11px] leading-snug text-slate-300">
-                    {relic.effect}
-                  </p>
+                  <div className="truncate font-semibold">{r.tag.split("·")[0]}</div>
                 </div>
               );
             })}
           </div>
-        </section>
+        </div>
 
-        {/* 5-Region Venezuelan Expedition Route */}
-        <ol className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5" aria-label="Ruta por Venezuela">
-          {rooms.map((stop, idx) => {
-            const active = idx === roomIndex;
-            const passed = idx < roomIndex;
-            return (
-              <li
-                key={stop.id}
-                className={`rounded-lg border p-2.5 transition ${
-                  active
-                    ? "border-amber-300 bg-amber-500/10"
-                    : passed
-                      ? "border-emerald-500/40 bg-emerald-500/10"
-                      : "border-slate-800 bg-[#121119]"
-                }`}
+        {/* Right Sidebar: Solana Devnet Verification, Live Stats, Relics & Venezuelan Guide */}
+        <aside className="space-y-3">
+          {/* Solana Devnet On-Chain Verification Box */}
+          <div className="space-y-2.5 rounded-2xl border border-purple-500/30 bg-slate-900/80 p-4">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-purple-300">
+                <Wallet className="h-3.5 w-3.5" />
+                Solana Devnet (Opcional)
+              </span>
+              <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
+                {customProgramReady ? "Anchor Live" : "Local"}
+              </span>
+            </div>
+
+            <input
+              value={callsign}
+              onChange={(e) => setCallsign(e.target.value)}
+              maxLength={20}
+              placeholder="Tu alias (ej: CatireSOL)"
+              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white outline-none focus:border-cyan-400"
+            />
+
+            {startTxSig ? (
+              <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-2 text-[11px] text-emerald-200">
+                <div className="font-semibold">Run sellada on-chain</div>
+                <a
+                  href={getExplorerTxUrl(startTxSig)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 font-mono text-cyan-300 underline"
+                >
+                  TX {startTxSig.slice(0, 10)}...
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
+            ) : (
+              <button
+                onClick={handleStartOnChain}
+                disabled={txBusy}
+                className="w-full rounded-xl bg-purple-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-purple-500 disabled:opacity-50"
               >
-                <div className="flex items-center justify-between font-mono text-[10px]">
-                  <span style={{ color: stop.color }}>{stop.region}</span>
-                  <strong className="text-amber-300">{stop.multiplier}×</strong>
+                {txBusy
+                  ? "Firmando en Devnet..."
+                  : connected
+                    ? "Sellar nueva run en Devnet (0 SOL)"
+                    : "Conectar billetera para sellar en Devnet"}
+              </button>
+            )}
+
+            <p className="text-[11px] leading-relaxed text-slate-400">
+              Juega directo sin cartera cuando quieras. Con Phantom/Solflare sellas la
+              semilla al empezar y registras el récord verificable en Solana Explorer al extraer.
+            </p>
+            {txError && ui.phase === "play" && (
+              <p className="text-[11px] text-rose-300">{txError}</p>
+            )}
+          </div>
+
+          {/* Runner Live Stats */}
+          <div className="space-y-2 rounded-2xl border border-slate-800 bg-slate-900/75 p-4 text-xs">
+            <div className="flex items-center justify-between font-semibold text-slate-200">
+              <span className="inline-flex items-center gap-1.5">
+                <Compass className="h-3.5 w-3.5 text-cyan-400" />
+                Estado de la Mazmorra
+              </span>
+              <span className="font-mono text-amber-300">{ui.score} pts</span>
+            </div>
+            <div className="grid grid-cols-3 gap-2 pt-1 text-center">
+              <div className="rounded-lg bg-slate-950 p-2">
+                <div className="inline-flex items-center gap-1 text-rose-300">
+                  <Heart className="h-3 w-3" />
+                  {ui.hp}/{ui.maxHp}
                 </div>
-                <div className="mt-1 text-xs font-bold text-slate-100">{stop.name}</div>
-              </li>
-            );
-          })}
-        </ol>
-      </main>
+                <div className="text-[10px] text-slate-500">Vida</div>
+              </div>
+              <div className="rounded-lg bg-slate-950 p-2">
+                <div className="inline-flex items-center gap-1 text-amber-300">
+                  <Coins className="h-3 w-3" />
+                  {ui.coins}
+                </div>
+                <div className="text-[10px] text-slate-500">Chavitos</div>
+              </div>
+              <div className="rounded-lg bg-slate-950 p-2">
+                <div className="inline-flex items-center gap-1 text-yellow-300">
+                  <Shield className="h-3 w-3" />
+                  {ui.shield}
+                </div>
+                <div className="text-[10px] text-slate-500">Escudo</div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/70 px-2.5 py-1.5 text-[11px] text-slate-300">
+              <Store className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+              <span>
+                En el mapa arriba a la derecha, <strong>$</strong> marca{" "}
+                <strong>La Bodega del Pana</strong> (Arepa + Reliquia) y{" "}
+                <strong>☠</strong> al jefe.
+              </span>
+            </div>
+          </div>
+
+          {/* Equipped Venezuelan Cultural Relics */}
+          <div className="space-y-2 rounded-2xl border border-slate-800 bg-slate-900/75 p-4">
+            <div className="flex items-center justify-between text-xs font-bold text-cyan-300">
+              <span className="inline-flex items-center gap-1.5">
+                <Sparkles className="h-3.5 w-3.5" />
+                Reliquias Criollas ({ui.relics.length})
+              </span>
+              <Link href="/tactical" className="text-[10px] text-slate-400 hover:text-cyan-300">
+                Modo Táctico 5×5 →
+              </Link>
+            </div>
+            {ui.relics.length === 0 ? (
+              <p className="text-[11px] text-slate-400">
+                Despeja el callejón norte y entra a <strong>La Bodega del Pana</strong>{" "}
+                para recoger tu primera reliquia gratis en el Piso 1.
+              </p>
+            ) : (
+              <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1">
+                {ui.relics.map((id) => {
+                  const def = RELICS[id];
+                  return (
+                    <div
+                      key={id}
+                      className="rounded-lg border border-slate-800 bg-slate-950/80 px-2.5 py-1.5 text-[11px]"
+                    >
+                      <div className="flex items-center justify-between font-bold text-slate-100">
+                        <span style={{ color: def.badgeColor }}>{def.name}</span>
+                        <span className="text-[9px] font-normal text-slate-500">
+                          {def.regionTag}
+                        </span>
+                      </div>
+                      <p className="text-slate-400">{def.desc}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </aside>
+      </div>
     </div>
   );
 }

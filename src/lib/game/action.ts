@@ -1,3 +1,5 @@
+import type { MoveLogEntry, RunStatus } from "./types";
+
 export const WIDTH = 860;
 export const HEIGHT = 520;
 export const WALL = 76;
@@ -5,106 +7,135 @@ export const FLOOR_LEFT = WALL;
 export const FLOOR_RIGHT = WIDTH - WALL;
 export const FLOOR_TOP = WALL;
 export const FLOOR_BOTTOM = HEIGHT - WALL;
-export const PLAYER_RADIUS = 16;
-
-export const MAX_HP = 6;
+export const MAX_HP = 6; // 6 half-hearts = 3 full hearts base (can expand up to 10 with arepas)
+export const HARD_MAX_HP = 10;
 export const ACTION_HZ = 60;
-export const ACTION_RULES_VERSION = 2;
+export const ACTION_RULES_VERSION = 3;
 
-export const EXTRACT_DOOR = { x: 260, y: FLOOR_TOP, w: 84 } as const;
-export const NEXT_DOOR = { x: 600, y: FLOOR_TOP, w: 84 } as const;
+export type DoorSide = "up" | "down" | "left" | "right";
+export type RoomKind = "entry" | "combat" | "bodega" | "boss";
 
 export type RelicId =
+  | "bate"
+  | "tambor"
+  | "prisma"
+  | "yare"
   | "arepa"
+  | "malta"
+  | "cuatro"
   | "catara"
   | "guayoyo"
   | "catatumbo"
   | "marialionza"
-  | "roraima"
-  | "perla"
-  | "cuatro";
+  | "perla";
 
 export interface RelicDef {
   id: RelicId;
   name: string;
-  region: string;
-  tagline: string;
-  effect: string;
-  color: string;
+  regionTag: string;
+  desc: string;
+  badgeColor: string;
+  artKey?: "tambor_bate" | "arepa" | "chavito";
 }
 
-export const RELICS: readonly RelicDef[] = [
-  {
+export const RELICS: Record<RelicId, RelicDef> = {
+  bate: {
+    id: "bate",
+    name: "Bate de Béisbol LVBP",
+    regionTag: "Caracas · Valencia",
+    desc: "+1 daño, empuje brutal y tu dash batea balas enemigas",
+    badgeColor: "#f59e0b",
+    artKey: "tambor_bate",
+  },
+  tambor: {
+    id: "tambor",
+    name: "Tambor de Barlovento",
+    regionTag: "Miranda · Costa",
+    desc: "Al hacer dash liberas una onda rítmica que daña y empuja",
+    badgeColor: "#ec4899",
+    artKey: "tambor_bate",
+  },
+  prisma: {
+    id: "prisma",
+    name: "Prisma Cinético",
+    regionTag: "Caracas · Cruz-Diez",
+    desc: "Tiro tricolor +22% cadencia y rayo cinético perforante",
+    badgeColor: "#22d3ee",
+  },
+  yare: {
+    id: "yare",
+    name: "Máscara de Diablo de Yare",
+    regionTag: "Miranda · Yare",
+    desc: "+1 daño y aura que frena a los enemigos cercanos (-22%)",
+    badgeColor: "#ef4444",
+  },
+  arepa: {
     id: "arepa",
     name: "Arepa Reina Pepiada",
-    region: "Caracas",
-    tagline: "Relleno que levanta muertos",
-    effect: "+2 corazones máx. y cura +3 HP",
-    color: "#facc15",
+    regionTag: "Todo el País",
+    desc: "+1 corazón máximo permanente y cura +2 de vida al instante",
+    badgeColor: "#facc15",
+    artKey: "arepa",
   },
-  {
-    id: "catara",
-    name: "Catara Picante",
-    region: "Amazonas",
-    tagline: "Pica dos veces",
-    effect: "+1 daño base y veneno ardiente",
-    color: "#fb923c",
+  malta: {
+    id: "malta",
+    name: "Malta Bien Fría",
+    regionTag: "Bodega Nacional",
+    desc: "+22% velocidad de paso y dash un 28% más rápido",
+    badgeColor: "#a855f7",
   },
-  {
-    id: "guayoyo",
-    name: "Café Guayoyo Andino",
-    region: "Mérida · Táchira",
-    tagline: "Sin dormir hasta el llano",
-    effect: "+28% velocidad y +35% cadencia",
-    color: "#d97706",
-  },
-  {
-    id: "catatumbo",
-    name: "Relámpago del Catatumbo",
-    region: "Zulia",
-    tagline: "Tormenta eterna",
-    effect: "Triple disparo eléctrico en abanico",
-    color: "#38bdf8",
-  },
-  {
-    id: "marialionza",
-    name: "Amuleto de María Lionza",
-    region: "Yaracuy · Sorte",
-    tagline: "La reina guía tu pulso",
-    effect: "Proyectiles violetas teledirigidos",
-    color: "#c084fc",
-  },
-  {
-    id: "roraima",
-    name: "Cristal del Roraima",
-    region: "Bolívar · Gran Sabana",
-    tagline: "Escudo milenario de los tepuyes",
-    effect: "Orbital que bloquea balas y daña enemigos",
-    color: "#34d399",
-  },
-  {
-    id: "perla",
-    name: "Perla de Margarita",
-    region: "Nueva Esparta",
-    tagline: "Brillo del Caribe",
-    effect: "Disparos perforantes + 1 escudo por sala",
-    color: "#67e8f9",
-  },
-  {
+  cuatro: {
     id: "cuatro",
     name: "Cuatro Llanero",
-    region: "Apure · Guárico",
-    tagline: "Rebota en toda la sabana",
-    effect: "Tiros que rebotan y doble knockback",
-    color: "#f59e0b",
+    regionTag: "Los Llanos",
+    desc: "Acorde doble: disparas 2 proyectiles en abanico cerrado",
+    badgeColor: "#38bdf8",
   },
-] as const;
+  catara: {
+    id: "catara",
+    name: "Ají Catara Amazónico",
+    regionTag: "Amazonas",
+    desc: "+1 daño, proyectil veloz y mayor retroceso al impacto",
+    badgeColor: "#f97316",
+  },
+  guayoyo: {
+    id: "guayoyo",
+    name: "Guayoyo Andino",
+    regionTag: "Mérida · Táchira",
+    desc: "Cadencia +30% y paso ágil de montaña (+14%)",
+    badgeColor: "#d97706",
+  },
+  catatumbo: {
+    id: "catatumbo",
+    name: "Rayo del Catatumbo",
+    regionTag: "Zulia · Sur del Lago",
+    desc: "Mayor alcance eléctrico y chispazo en cadena al impactar",
+    badgeColor: "#06b6d4",
+  },
+  marialionza: {
+    id: "marialionza",
+    name: "Amuleto de Sorte",
+    regionTag: "Yaracuy",
+    desc: "Escudo místico que bloquea 1 golpe al entrar a cada estado",
+    badgeColor: "#eab308",
+  },
+  perla: {
+    id: "perla",
+    name: "Perla de Margarita",
+    regionTag: "Nueva Esparta",
+    desc: "Imán amplio de Chavitos, +15% velocidad de tiro y +150 pts",
+    badgeColor: "#f472b6",
+    artKey: "chavito",
+  },
+};
 
-export function getRelicDef(id: RelicId): RelicDef {
-  return RELICS.find((r) => r.id === id) ?? RELICS[0];
-}
-
-export type ObstacleKind = "crate" | "rock" | "candle" | "pylon";
+export type ObstacleKind =
+  | "arepera"
+  | "altar"
+  | "palafito"
+  | "tepuy"
+  | "teleferico"
+  | "bodega";
 
 export interface Obstacle {
   x: number;
@@ -112,1254 +143,1689 @@ export interface Obstacle {
   w: number;
   h: number;
   kind: ObstacleKind;
+  destructible: boolean;
+  hp: number;
 }
 
-export interface RoomTheme {
-  id: string;
-  name: string;
-  region: string;
-  enemy: string;
-  lore: string;
+export interface Pedestal {
+  x: number;
+  y: number;
+  itemKind: "relic" | "heal";
+  relicId?: RelicId;
+  title: string;
+  subtitle: string;
+  cost: number;
+  taken: boolean;
+}
+
+export interface Pickup {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  kind: "chavito" | "arepa";
+  value: number;
+  age: number;
+}
+
+export interface FloatingText {
+  x: number;
+  y: number;
+  text: string;
   color: string;
-  floor: string;
-  floorAlt: string;
-  wall: string;
-  wallTrim: string;
-  multiplier: number;
-  obstacles: Obstacle[];
+  t: number;
+  maxT: number;
 }
 
-export const rooms: readonly RoomTheme[] = [
-  {
-    id: "chacaito",
-    name: "Mercado de Chacaíto",
-    region: "Caracas",
-    enemy: "Moto-piratas & Alcabala",
-    lore: "Tarantines nocturnos bajo el viaducto y humo de arepas recién hechas.",
-    color: "#fbbf24",
-    floor: "#24232c",
-    floorAlt: "#1d1c24",
-    wall: "#3a2e2b",
-    wallTrim: "#f59e0b",
-    multiplier: 1,
-    obstacles: [
-      { x: 205, y: 175, w: 62, h: 48, kind: "crate" },
-      { x: 593, y: 175, w: 62, h: 48, kind: "crate" },
-      { x: 205, y: 315, w: 62, h: 48, kind: "crate" },
-      { x: 593, y: 315, w: 62, h: 48, kind: "crate" },
-    ],
-  },
-  {
-    id: "sayona",
-    name: "Camino de la Sayona",
-    region: "Los Llanos",
-    enemy: "La Sayona",
-    lore: "Niebla violeta sobre cercas viejas; solo la figura real proyecta sombra.",
-    color: "#e879f9",
-    floor: "#271f31",
-    floorAlt: "#201929",
-    wall: "#36253c",
-    wallTrim: "#c084fc",
-    multiplier: 1.5,
-    obstacles: [
-      { x: 185, y: 235, w: 54, h: 54, kind: "rock" },
-      { x: 621, y: 235, w: 54, h: 54, kind: "rock" },
-      { x: 403, y: 165, w: 54, h: 44, kind: "rock" },
-    ],
-  },
-  {
-    id: "sorte",
-    name: "Santuario de Sorte",
-    region: "Yaracuy",
-    enemy: "Custodios & Ánimas",
-    lore: "Altar encendido entre raíces de la montaña; María Lionza protege a los valientes.",
-    color: "#4ade80",
-    floor: "#1c2c24",
-    floorAlt: "#16241d",
-    wall: "#25382c",
-    wallTrim: "#34d399",
-    multiplier: 2.5,
-    obstacles: [
-      { x: 225, y: 185, w: 52, h: 52, kind: "candle" },
-      { x: 583, y: 185, w: 52, h: 52, kind: "candle" },
-      { x: 225, y: 300, w: 52, h: 52, kind: "candle" },
-      { x: 583, y: 300, w: 52, h: 52, kind: "candle" },
-    ],
-  },
-  {
-    id: "catatumbo",
-    name: "Palafitos del Catatumbo",
-    region: "Zulia",
-    enemy: "Centinelas del Relámpago",
-    lore: "Tablones húmedos sobre el Lago de Maracaibo bajo descargas perpetuas.",
-    color: "#38bdf8",
-    floor: "#1a2538",
-    floorAlt: "#141d2d",
-    wall: "#24314a",
-    wallTrim: "#38bdf8",
-    multiplier: 5,
-    obstacles: [
-      { x: 240, y: 232, w: 48, h: 56, kind: "pylon" },
-      { x: 572, y: 232, w: 48, h: 56, kind: "pylon" },
-      { x: 406, y: 238, w: 48, h: 44, kind: "pylon" },
-    ],
-  },
-  {
-    id: "silbon",
-    name: "El Llano del Silbón",
-    region: "Bolívar · Los Llanos",
-    enemy: "El Silbón (Jefe Final)",
-    lore: "Si el silbido suena lejos, está encima de ti; si suena cerca, dispara a distancia.",
-    color: "#fb7185",
-    floor: "#2f211d",
-    floorAlt: "#261a17",
-    wall: "#452820",
-    wallTrim: "#fb923c",
-    multiplier: 10,
-    obstacles: [
-      { x: 170, y: 235, w: 54, h: 56, kind: "rock" },
-      { x: 636, y: 235, w: 54, h: 56, kind: "rock" },
-    ],
-  },
-] as const;
-
-export type Point = { x: number; y: number };
+export interface Player {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  hp: number;
+  maxHp: number;
+  shield: number;
+  coins: number;
+  cd: number;
+  dash: number;
+  dashCd: number;
+  dashVx: number;
+  dashVy: number;
+  invuln: number;
+  facingX: number;
+  facingY: number;
+  stride: number;
+  recoil: number;
+  shotsFired: number;
+  stepTimer: number;
+}
 
 export type EnemyKind =
   | "rider"
   | "buhonero"
   | "sayona"
   | "guardian"
-  | "wisp"
   | "sentry"
+  | "anima"
+  | "diablo"
   | "silbon";
 
-export type Fighter = Point & {
+export interface Enemy {
   id: number;
   kind: EnemyKind;
-  vx: number;
-  vy: number;
-  hp: number;
-  maxHp: number;
-  radius: number;
-  cooldown: number;
-  windup: number;
-  hitFlash: number;
-  poison: number;
-  poisonTick: number;
-  target: Point;
-  charge: Point;
-  charging: number;
-  attackMode: number; // e.g. Silbon: 0 = distant whistle (ambush), 1 = close whistle (bone spiral)
-  stride: number;
-};
-
-export type PlayerShot = Point & {
-  vx: number;
-  vy: number;
-  life: number;
-  damage: number;
-  bounces: number;
-  piercing: boolean;
-  homing: boolean;
-  poison: boolean;
-  color: string;
-  hitIds: number[];
-};
-
-export type EnemyShot = Point & {
-  vx: number;
-  vy: number;
-  life: number;
-  radius: number;
-  color: string;
-  bone?: boolean;
-};
-
-export type Particle = {
+  name: string;
   x: number;
   y: number;
   vx: number;
   vy: number;
+  hp: number;
+  maxHp: number;
+  r: number;
+  speed: number;
+  t: number;
+  cd: number;
+  boss: boolean;
+  decoy: boolean;
+  charge: number;
+  cx: number;
+  cy: number;
+  phase2: boolean;
+  hitFlash: number;
+  facingX: number;
+  animSeed: number;
+}
+
+export interface Shot {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  enemy: boolean;
+  r: number;
+  dmg: number;
   life: number;
   maxLife: number;
-  size: number;
   color: string;
-};
+  pierce: number;
+  chain: number;
+  seedColor?: number;
+}
 
-export type Decal = {
+export interface Hazard {
   x: number;
   y: number;
-  radius: number;
-  color: string;
-  alpha: number;
-};
+  r: number;
+  t: number;
+  hit: boolean;
+}
 
-export type Pedestal = {
+export interface PulseRing {
   x: number;
   y: number;
-  relicId: RelicId;
-};
+  maxR: number;
+  t: number;
+  maxT: number;
+  color: string;
+}
 
-export type StrikeZone = {
+export interface Particle {
   x: number;
   y: number;
-  radius: number;
-  timer: number;
-  maxTimer: number;
+  vx: number;
+  vy: number;
+  t: number;
+  max: number;
   color: string;
-};
+  r: number;
+}
 
-export type Input = {
-  move: Point;
-  shootDir?: Point;
-  aim?: Point;
-  fire: boolean;
-  dodge: boolean;
-};
-
-export type RunEventFlags = {
-  shotCount: number;
-  dashCount: number;
-  pickupCount: number;
-  doorCount: number;
-  whistleFarCount: number;
-  whistleNearCount: number;
-  killCount: number;
-  clearCount: number;
-};
-
-export type Run = {
-  room: number;
-  score: number;
-  phase: "fight" | "choice" | "won" | "lost";
-  player: Point;
-  playerVel: Point;
-  facing: Point;
-  aimDir: Point;
-  stride: number;
-  recoil: number;
-  hp: number;
-  maxHp: number;
-  shield: number;
-  invulnerable: number;
-  dodge: number;
-  shot: number;
-  relics: RelicId[];
+export interface RoomData {
+  id: string;
+  gx: number;
+  gy: number;
+  kind: RoomKind;
+  label: string;
+  hint: string;
+  doors: DoorSide[];
+  visited: boolean;
+  cleared: boolean;
+  obstacles: Obstacle[];
   pedestals: Pedestal[];
-  orbitalAngle: number;
-  enemies: Fighter[];
-  shots: PlayerShot[];
-  enemyShots: EnemyShot[];
-  strikes: StrikeZone[];
-  particles: Particle[];
-  decals: Decal[];
-  time: number;
-  blessing: boolean;
-  whistle: number;
-  whistleKind: "far" | "near" | null;
+  pickups: Pickup[];
+  enemies: Enemy[];
+  hazards: Hazard[];
+  spawnedEnemiesOnce: boolean;
+}
+
+export interface RegionInfo {
+  n: number;
+  mult: number;
+  name: string;
+  tag: string;
+  legend: string;
+  cultureNote: string;
+  tip: string;
+  art: string;
+  accent: string;
+  floorTop: string;
+  floorBot: string;
+}
+
+export const REGIONS: RegionInfo[] = [
+  {
+    n: 1,
+    mult: 1,
+    name: "Caracas · Chacaíto y Tuy",
+    tag: "Capital · Piso 1",
+    legend: "Diablos de Yare, Moto-Piratas y Semáforos",
+    cultureNote: "Arepas, metro nocturno, béisbol y tambores en el bulevar",
+    tip: "Entra al norte para pelear, pasa por La Bodega del Pana y elige entre Extraer o Bajar.",
+    art: "chacaito",
+    accent: "#f59e0b",
+    floorTop: "#1f1520",
+    floorBot: "#0e0c18",
+  },
+  {
+    n: 2,
+    mult: 1.5,
+    name: "Niebla de La Sayona",
+    tag: "Leyenda · Piso 2",
+    legend: "La Sayona y sus reflejos de neblina",
+    cultureNote: "Palafitos antiguos, caminos de bruma y gaitas lejanas",
+    tip: "Dos reflejos son trampa: dispara a la Sayona que proyecta sombra real en el suelo.",
+    art: "sayona",
+    accent: "#c084fc",
+    floorTop: "#1c1328",
+    floorBot: "#0d0917",
+  },
+  {
+    n: 3,
+    mult: 2.5,
+    name: "Montaña de Sorte · Barlovento",
+    tag: "Yaracuy · Piso 3",
+    legend: "Altar de María Lionza y Tambor Mayor",
+    cultureNote: "Velas votivas, selva húmeda, tambores cumaco y fe popular",
+    tip: "Visita la Bodega del Pana antes del jefe si necesitas curarte con una Reina Pepiada.",
+    art: "sorte",
+    accent: "#22d3ee",
+    floorTop: "#101e20",
+    floorBot: "#091114",
+  },
+  {
+    n: 4,
+    mult: 5,
+    name: "Relámpago del Catatumbo",
+    tag: "Zulia · Piso 4",
+    legend: "Tormenta Eterna sobre el Lago de Maracaibo",
+    cultureNote: "Palafitos iluminados por relámpagos silenciosos y patacones",
+    tip: "Cuando el suelo brille en cian y oro, esquiva con Shift o Barra antes del rayo.",
+    art: "catatumbo",
+    accent: "#38bdf8",
+    floorTop: "#101829",
+    floorBot: "#080c17",
+  },
+  {
+    n: 5,
+    mult: 10,
+    name: "Llano Adentro · El Silbón",
+    tag: "Apure · Piso 5 (10×)",
+    legend: "El Silbón del Llano",
+    cultureNote: "Sabana abierta, cuatro llanero, horizonte eléctrico y viento",
+    tip: "Al llegar a mitad de vida lanza su silbido mortal: mantén distancia y remata por el 10×.",
+    art: "silbon",
+    accent: "#34d399",
+    floorTop: "#132119",
+    floorBot: "#080f0c",
+  },
+];
+
+// Boss North Wall Doors (only in room.kind === "boss" once boss cleared)
+export const EXTRACT_DOOR = { x: 260, y: FLOOR_TOP, w: 92 };
+export const NEXT_DOOR = { x: 600, y: FLOOR_TOP, w: 92 };
+
+export interface RunInput {
+  mx: number;
+  my: number;
+  ax: number;
+  ay: number;
+  dash: boolean;
+}
+
+export interface ActionRun {
+  runId: string;
+  callsign: string;
   seed: number;
-  randomState: number;
-  step: number;
+  rngState: number;
+  rulesVersion: number;
+  tickCount: number;
+  region: number;
+  maxFloorReached: number;
+  phase: "play" | "won" | "lost";
+  outcome: "extracted" | "cleared" | "eliminated" | null;
+  baseScore: number;
+  score: number;
+  kills: number;
+  time: number;
+  shake: number;
   hitstop: number;
-  impact: number;
-  lightning: number;
-  hurtFlash: number;
-  muzzleFlash: number;
-  lastStrike: Point | null;
-  dashTrail: Array<{ x: number; y: number; alpha: number }>;
-  banner: { title: string; subtitle: string; color: string; timer: number } | null;
-  doorPulse: number;
-  events: RunEventFlags;
-  nextEnemyId: number;
-};
-
-export function hasRelic(run: Run, id: RelicId): boolean {
-  return run.relics.includes(id);
+  banner: string;
+  bannerT: number;
+  relics: RelicId[];
+  rooms: RoomData[];
+  currentRoomId: string;
+  doorCooldown: number;
+  roomTransitionT: number;
+  roomTransitionDir: DoorSide | null;
+  player: Player;
+  shots: Shot[];
+  rings: PulseRing[];
+  particles: Particle[];
+  floatingTexts: FloatingText[];
+  events: string[];
+  moveLog: MoveLogEntry[];
+  nextId: number;
 }
 
-export function attackRadius(room: number, enemy: Fighter): number {
-  if (enemy.kind === "silbon" || room === 4) {
-    return enemy.hp <= enemy.maxHp / 2 ? 90 : 72;
-  }
-  return room === 3 ? 58 : 48;
+const ALL_RELIC_IDS = Object.keys(RELICS) as RelicId[];
+
+export function nextRand(run: ActionRun): number {
+  let t = (run.rngState += 0x6d2b79f5);
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
-export function echoes(enemy: Fighter): Point[] {
-  return [-84, 84].map((offset) => ({
-    x: Math.min(FLOOR_RIGHT - 36, Math.max(FLOOR_LEFT + 36, enemy.x + offset)),
-    y: Math.min(FLOOR_BOTTOM - 36, Math.max(FLOOR_TOP + 36, enemy.y - 20)),
-  }));
+export function regionInfo(n: number): RegionInfo {
+  return REGIONS[Math.max(0, Math.min(REGIONS.length - 1, n - 1))];
 }
 
-function random(run: Run): number {
-  run.randomState = (Math.imul(run.randomState, 1664525) + 1013904223) >>> 0;
-  return run.randomState / 0x100000000;
+export function currentRoom(run: ActionRun): RoomData {
+  return run.rooms.find((r) => r.id === run.currentRoomId) ?? run.rooms[0];
 }
 
-function unit(x: number, y: number): Point {
-  const size = Math.hypot(x, y);
-  return size > 0.0001 ? { x: x / size, y: y / size } : { x: 0, y: 0 };
+export function scoreWith(base: number, mult: number): number {
+  return Math.round(base * mult);
 }
 
-function distance(a: Point, b: Point): number {
-  return Math.hypot(a.x - b.x, a.y - b.y);
+export function getDamage(run: ActionRun): number {
+  let d = 1;
+  if (run.relics.includes("catara")) d += 1;
+  if (run.relics.includes("bate")) d += 1;
+  if (run.relics.includes("yare")) d += 1;
+  return d;
 }
 
-function resolveCircleRect(pos: Point, radius: number, rect: Obstacle): boolean {
-  const closestX = Math.max(rect.x, Math.min(pos.x, rect.x + rect.w));
-  const closestY = Math.max(rect.y, Math.min(pos.y, rect.y + rect.h));
-  const dx = pos.x - closestX;
-  const dy = pos.y - closestY;
-  const distSq = dx * dx + dy * dy;
-  if (distSq >= radius * radius) return false;
-
-  const dist = Math.sqrt(distSq);
-  if (dist > 0.001) {
-    const push = radius - dist;
-    pos.x += (dx / dist) * push;
-    pos.y += (dy / dist) * push;
-  } else {
-    // Center inside obstacle: push out nearest edge
-    const leftPen = pos.x - rect.x;
-    const rightPen = rect.x + rect.w - pos.x;
-    const topPen = pos.y - rect.y;
-    const bottomPen = rect.y + rect.h - pos.y;
-    const m = Math.min(leftPen, rightPen, topPen, bottomPen);
-    if (m === leftPen) pos.x = rect.x - radius;
-    else if (m === rightPen) pos.x = rect.x + rect.w + radius;
-    else if (m === topPen) pos.y = rect.y - radius;
-    else pos.y = rect.y + rect.h + radius;
-  }
-  return true;
+function getFireRate(run: ActionRun): number {
+  let cd = 0.25;
+  if (run.relics.includes("guayoyo")) cd *= 0.72;
+  if (run.relics.includes("prisma")) cd *= 0.78;
+  if (run.relics.includes("perla")) cd *= 0.85;
+  return Math.max(0.11, cd);
 }
 
-function clampToRoom(pos: Point, radius: number, obstacles: Obstacle[]) {
-  pos.x = Math.min(FLOOR_RIGHT - radius, Math.max(FLOOR_LEFT + radius, pos.x));
-  pos.y = Math.min(FLOOR_BOTTOM - radius, Math.max(FLOOR_TOP + radius, pos.y));
-  for (const obs of obstacles) {
-    resolveCircleRect(pos, radius, obs);
-  }
-  pos.x = Math.min(FLOOR_RIGHT - radius, Math.max(FLOOR_LEFT + radius, pos.x));
-  pos.y = Math.min(FLOOR_BOTTOM - radius, Math.max(FLOOR_TOP + radius, pos.y));
+function getMoveSpeed(run: ActionRun): number {
+  let sp = 248;
+  if (run.relics.includes("guayoyo")) sp *= 1.14;
+  if (run.relics.includes("malta")) sp *= 1.22;
+  return sp;
 }
 
-function pointHitsObstacle(p: Point, radius: number, obstacles: Obstacle[]): Obstacle | null {
-  for (const obs of obstacles) {
-    if (
-      p.x + radius > obs.x &&
-      p.x - radius < obs.x + obs.w &&
-      p.y + radius > obs.y &&
-      p.y - radius < obs.y + obs.h
-    ) {
-      return obs;
-    }
-  }
-  return null;
+function getDashCooldown(run: ActionRun): number {
+  let dc = 1.0;
+  if (run.relics.includes("malta")) dc *= 0.72;
+  return dc;
 }
 
-function addParticles(
-  run: Run,
+export function getOutcomeStatus(run: ActionRun): RunStatus {
+  if (run.outcome === "cleared") return "cleared";
+  if (run.outcome === "extracted") return "extracted";
+  if (run.outcome === "eliminated") return "eliminated";
+  return "active";
+}
+
+function appendLog(
+  run: ActionRun,
+  action: string,
+  summary: string
+): void {
+  run.moveLog.push({
+    turn: run.moveLog.length,
+    floor: run.region,
+    action,
+    summary,
+  });
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
+function addFloat(
+  run: ActionRun,
+  x: number,
+  y: number,
+  text: string,
+  color = "#fef08a"
+): void {
+  run.floatingTexts.push({ x, y, text, color, t: 0, maxT: 1.05 });
+}
+
+function burst(
+  run: ActionRun,
   x: number,
   y: number,
   color: string,
-  count: number,
-  speed = 140,
-  size = 3.5
-) {
-  for (let i = 0; i < count; i++) {
-    const angle = random(run) * Math.PI * 2;
-    const mag = (0.35 + random(run) * 0.75) * speed;
-    const maxLife = 0.22 + random(run) * 0.25;
+  n = 10,
+  sp = 150
+): void {
+  for (let i = 0; i < n; i++) {
+    const a = (Math.PI * 2 * i) / n + nextRand(run) * 0.5;
+    const s = sp * (0.45 + nextRand(run) * 0.75);
     run.particles.push({
       x,
       y,
-      vx: Math.cos(angle) * mag,
-      vy: Math.sin(angle) * mag,
-      life: maxLife,
-      maxLife,
-      size: size * (0.7 + random(run) * 0.6),
+      vx: Math.cos(a) * s,
+      vy: Math.sin(a) * s,
+      t: 0,
+      max: 0.25 + nextRand(run) * 0.3,
       color,
+      r: 2 + nextRand(run) * 2.5,
     });
   }
-  if (run.particles.length > 140) {
-    run.particles.splice(0, run.particles.length - 140);
-  }
 }
 
-function addDecal(run: Run, x: number, y: number, radius: number, color: string, alpha = 0.35) {
-  run.decals.push({ x, y, radius, color, alpha });
-  if (run.decals.length > 40) run.decals.shift();
-}
-
-function makeEnemy(
-  run: Run,
+function spawnEnemy(
+  run: ActionRun,
   kind: EnemyKind,
   x: number,
   y: number,
-  cooldownOffset: number
-): Fighter {
-  const specs: Record<EnemyKind, { hp: number; radius: number }> = {
-    rider: { hp: 5, radius: 17 },
-    buhonero: { hp: 5, radius: 16 },
-    sayona: { hp: 20, radius: 22 },
-    guardian: { hp: 7, radius: 18 },
-    wisp: { hp: 4, radius: 13 },
-    sentry: { hp: 8, radius: 18 },
-    silbon: { hp: 38, radius: 24 },
+  decoy = false
+): Enemy {
+  const id = run.nextId++;
+  const n = run.region;
+  const specs: Record<
+    EnemyKind,
+    { name: string; hp: number; r: number; speed: number; boss?: boolean }
+  > = {
+    rider: {
+      name: "Moto-Pirata",
+      hp: 3 + (n > 2 ? 1 : 0),
+      r: 22,
+      speed: 132,
+    },
+    buhonero: {
+      name: "Semáforo Rebelde",
+      hp: 3 + (n > 2 ? 1 : 0),
+      r: 21,
+      speed: 74,
+    },
+    diablo: {
+      name: "Diablo de Yare",
+      hp: n <= 2 ? 6 : 7,
+      r: 23,
+      speed: 112,
+      boss: n === 1,
+    },
+    sayona: {
+      name: decoy ? "Reflejo de Sayona" : "La Sayona",
+      hp: decoy ? 2 : 11,
+      r: 25,
+      speed: decoy ? 92 : 108,
+      boss: !decoy,
+    },
+    guardian: {
+      name: "Espíritu de Sorte",
+      hp: 13,
+      r: 26,
+      speed: 92,
+      boss: true,
+    },
+    sentry: {
+      name: "Torre del Puente",
+      hp: 6,
+      r: 22,
+      speed: 44,
+    },
+    anima: {
+      name: "Ánima del Llano",
+      hp: 4,
+      r: 19,
+      speed: 126,
+    },
+    silbon: {
+      name: "El Silbón",
+      hp: 18,
+      r: 28,
+      speed: 116,
+      boss: true,
+    },
   };
-  const spec = specs[kind];
+  const s = specs[kind];
   return {
-    id: run.nextEnemyId++,
+    id,
     kind,
+    name: s.name,
     x,
     y,
     vx: 0,
     vy: 0,
-    hp: spec.hp,
-    maxHp: spec.hp,
-    radius: spec.radius,
-    cooldown: 1.0 + cooldownOffset,
-    windup: 0,
+    hp: s.hp,
+    maxHp: s.hp,
+    r: s.r,
+    speed: s.speed,
+    t: 0,
+    cd: 0.9 + nextRand(run) * 0.7,
+    boss: Boolean(s.boss) || (kind === "diablo" && n === 1),
+    decoy,
+    charge: 0,
+    cx: 0,
+    cy: 0,
+    phase2: false,
     hitFlash: 0,
-    poison: 0,
-    poisonTick: 0,
-    target: { x, y },
-    charge: { x: 0, y: 0 },
-    charging: 0,
-    attackMode: 0,
-    stride: random(run) * Math.PI * 2,
+    facingX: x > WIDTH / 2 ? -1 : 1,
+    animSeed: nextRand(run) * Math.PI * 2,
   };
 }
 
-function spawnRoomEnemies(run: Run): Fighter[] {
-  const layouts: EnemyKind[][] = [
-    ["rider", "buhonero", "rider"],
-    ["sayona"],
-    ["guardian", "wisp", "guardian", "wisp"],
-    ["sentry", "rider", "sentry"],
-    ["silbon"],
-  ];
-  const roster = layouts[run.room] ?? ["rider"];
-  const obs = rooms[run.room].obstacles;
-  return roster.map((kind, i) => {
-    const spread = (i + 1) / (roster.length + 1);
-    const pos: Point = {
-      x: FLOOR_LEFT + 90 + spread * (FLOOR_RIGHT - FLOOR_LEFT - 180) + (random(run) - 0.5) * 32,
-      y: FLOOR_TOP + 62 + random(run) * 56,
-    };
-    clampToRoom(pos, 24, obs);
-    return makeEnemy(run, kind, pos.x, pos.y, i * 0.35);
-  });
-}
-
-function spawnPedestals(run: Run): Pedestal[] {
-  const pool = RELICS.map((r) => r.id).filter((id) => !run.relics.includes(id));
-  if (pool.length === 0) return [];
-  const picked: RelicId[] = [];
-  const copy = [...pool];
-  for (let i = 0; i < 2 && copy.length > 0; i++) {
-    const idx = Math.floor(random(run) * copy.length);
-    picked.push(copy.splice(idx, 1)[0]);
+function makeRoomObstacles(
+  kind: RoomKind,
+  floor: number,
+  seedRoll: number
+): Obstacle[] {
+  if (kind === "entry") {
+    return [];
   }
-  if (picked.length === 1) {
-    return [{ x: WIDTH / 2, y: 268, relicId: picked[0] }];
+  if (kind === "bodega") {
+    return [
+      {
+        x: WIDTH / 2,
+        y: FLOOR_TOP + 76,
+        w: 118,
+        h: 72,
+        kind: "bodega",
+        destructible: false,
+        hp: 99,
+      },
+    ];
+  }
+  if (kind === "boss") {
+    const k: ObstacleKind =
+      floor === 1
+        ? "teleferico"
+        : floor === 2
+          ? "palafito"
+          : floor === 3
+            ? "altar"
+            : floor === 4
+              ? "palafito"
+              : "tepuy";
+    return [
+      { x: 245, y: 205, w: 72, h: 60, kind: k, destructible: floor <= 2, hp: 5 },
+      { x: 615, y: 205, w: 72, h: 60, kind: k, destructible: floor <= 2, hp: 5 },
+    ];
+  }
+  // combat rooms: authentic Isaac pillar patterns
+  const variant = Math.floor(seedRoll * 2);
+  const k1: ObstacleKind =
+    floor === 1
+      ? "arepera"
+      : floor === 2
+        ? "palafito"
+        : floor === 3
+          ? "altar"
+          : floor === 4
+            ? "palafito"
+            : "tepuy";
+  const k2: ObstacleKind =
+    floor === 1
+      ? "teleferico"
+      : floor === 3
+        ? "tepuy"
+        : floor === 4
+          ? "tepuy"
+          : k1;
+  if (variant === 0) {
+    return [
+      { x: 265, y: 190, w: 74, h: 62, kind: k1, destructible: true, hp: 4 },
+      { x: 595, y: 330, w: 74, h: 62, kind: k2, destructible: true, hp: 4 },
+    ];
   }
   return [
-    { x: WIDTH / 2 - 110, y: 268, relicId: picked[0] },
-    { x: WIDTH / 2 + 110, y: 268, relicId: picked[1] },
+    { x: 265, y: 328, w: 74, h: 62, kind: k1, destructible: true, hp: 4 },
+    { x: 595, y: 192, w: 74, h: 62, kind: k2, destructible: true, hp: 4 },
   ];
 }
 
-export function applyRelic(run: Run, relicId: RelicId) {
-  if (run.relics.includes(relicId)) return;
-  run.relics.push(relicId);
-  const def = getRelicDef(relicId);
-
-  if (relicId === "arepa") {
-    run.maxHp += 2;
-    run.hp = Math.min(run.maxHp, run.hp + 3);
-  } else if (relicId === "perla") {
-    run.shield = Math.max(run.shield, 1);
+function makeRoomEnemies(run: ActionRun, kind: RoomKind, floor: number): Enemy[] {
+  if (kind === "entry" || kind === "bodega") return [];
+  if (kind === "combat") {
+    if (floor === 1) {
+      return [
+        spawnEnemy(run, "rider", 230, 175),
+        spawnEnemy(run, "buhonero", 630, 185),
+        spawnEnemy(run, "rider", 625, 345),
+      ];
+    }
+    if (floor === 2) {
+      return [
+        spawnEnemy(run, "buhonero", 230, 185),
+        spawnEnemy(run, "anima", 625, 185),
+        spawnEnemy(run, "rider", 430, 155),
+      ];
+    }
+    if (floor === 3) {
+      return [
+        spawnEnemy(run, "diablo", 235, 195),
+        spawnEnemy(run, "buhonero", 625, 200),
+        spawnEnemy(run, "anima", 435, 160),
+      ];
+    }
+    if (floor === 4) {
+      return [
+        spawnEnemy(run, "sentry", 220, 185),
+        spawnEnemy(run, "sentry", 640, 185),
+        spawnEnemy(run, "rider", 430, 165),
+        spawnEnemy(run, "buhonero", 430, 340),
+      ];
+    }
+    return [
+      spawnEnemy(run, "anima", 215, 180),
+      spawnEnemy(run, "diablo", 640, 180),
+      spawnEnemy(run, "anima", 220, 345),
+      spawnEnemy(run, "rider", 640, 345),
+    ];
   }
 
-  run.banner = {
-    title: def.name.toUpperCase(),
-    subtitle: `${def.region} · "${def.tagline}"`,
-    color: def.color,
-    timer: 3.1,
-  };
-  run.events.pickupCount += 1;
-  addParticles(run, run.player.x, run.player.y, def.color, 20, 175, 4.5);
+  // boss room
+  if (floor === 1) {
+    const boss = spawnEnemy(run, "diablo", 430, 185);
+    boss.boss = true;
+    boss.hp = 9;
+    boss.maxHp = 9;
+    boss.name = "Diablo Mayor de Yare";
+    return [boss, spawnEnemy(run, "rider", 250, 165)];
+  }
+  if (floor === 2) {
+    const sayona = spawnEnemy(run, "sayona", 430, 165, false);
+    sayona.boss = true;
+    return [
+      sayona,
+      spawnEnemy(run, "sayona", 240, 210, true),
+      spawnEnemy(run, "sayona", 620, 210, true),
+    ];
+  }
+  if (floor === 3) {
+    const guardian = spawnEnemy(run, "guardian", 430, 170);
+    guardian.name = "Cacique de Sorte";
+    return [
+      guardian,
+      spawnEnemy(run, "diablo", 235, 220),
+      spawnEnemy(run, "buhonero", 625, 220),
+    ];
+  }
+  if (floor === 4) {
+    const main = spawnEnemy(run, "sentry", 430, 175);
+    main.boss = true;
+    main.hp = 15;
+    main.maxHp = 15;
+    main.r = 28;
+    main.name = "Faro del Catatumbo";
+    return [
+      main,
+      spawnEnemy(run, "sentry", 225, 180),
+      spawnEnemy(run, "buhonero", 635, 210),
+    ];
+  }
+  const boss = spawnEnemy(run, "silbon", 430, 175);
+  return [
+    boss,
+    spawnEnemy(run, "anima", 240, 220),
+    spawnEnemy(run, "anima", 620, 220),
+  ];
 }
 
-export function startRun(seed = Math.floor(Math.random() * 0x100000000)): Run {
-  const run: Run = {
-    room: 0,
-    score: 0,
-    phase: "fight",
-    player: { x: WIDTH / 2, y: FLOOR_BOTTOM - 52 },
-    playerVel: { x: 0, y: 0 },
-    facing: { x: 0, y: -1 },
-    aimDir: { x: 0, y: -1 },
-    stride: 0,
-    recoil: 0,
-    hp: MAX_HP,
-    maxHp: MAX_HP,
-    shield: 0,
-    invulnerable: 0,
-    dodge: 0,
-    shot: 0,
-    relics: [],
+function pickRandomUnownedRelic(run: ActionRun): RelicId {
+  const pool = ALL_RELIC_IDS.filter((r) => !run.relics.includes(r));
+  const src = pool.length > 0 ? pool : ALL_RELIC_IDS;
+  return src[Math.floor(nextRand(run) * src.length) % src.length];
+}
+
+function buildFloorRooms(run: ActionRun, floor: number): void {
+  const reg = regionInfo(floor);
+  const bodegaOnRight = nextRand(run) >= 0.5;
+  const bodegaGx = bodegaOnRight ? 2 : 0;
+  const bodegaDoorFromCombat: DoorSide = bodegaOnRight ? "right" : "left";
+  const combatDoorFromBodega: DoorSide = bodegaOnRight ? "left" : "right";
+
+  const entryRoom: RoomData = {
+    id: `${floor}_entry`,
+    gx: 1,
+    gy: 2,
+    kind: "entry",
+    label: `Entrada · ${reg.name}`,
+    hint: `Piso ${floor} (${reg.mult}×) · Avanza al Norte`,
+    doors: ["up"],
+    visited: true,
+    cleared: true,
+    obstacles: makeRoomObstacles("entry", floor, nextRand(run)),
     pedestals: [],
-    orbitalAngle: 0,
+    pickups: [],
     enemies: [],
-    shots: [],
-    enemyShots: [],
-    strikes: [],
-    particles: [],
-    decals: [],
-    time: 0,
-    blessing: false,
-    whistle: 0,
-    whistleKind: null,
-    seed: seed >>> 0,
-    randomState: seed >>> 0,
-    step: 0,
-    hitstop: 0,
-    impact: 0,
-    lightning: 0,
-    hurtFlash: 0,
-    muzzleFlash: 0,
-    lastStrike: null,
-    dashTrail: [],
-    banner: {
-      title: rooms[0].name.toUpperCase(),
-      subtitle: `${rooms[0].region} · 1× multiplicador de puntos`,
-      color: rooms[0].color,
-      timer: 2.3,
-    },
-    doorPulse: 0,
-    events: {
-      shotCount: 0,
-      dashCount: 0,
-      pickupCount: 0,
-      doorCount: 0,
-      whistleFarCount: 0,
-      whistleNearCount: 0,
-      killCount: 0,
-      clearCount: 0,
-    },
-    nextEnemyId: 1,
+    hazards: [],
+    spawnedEnemiesOnce: true,
   };
-  run.enemies = spawnRoomEnemies(run);
+
+  const combatRoom: RoomData = {
+    id: `${floor}_combat`,
+    gx: 1,
+    gy: 1,
+    kind: "combat",
+    label: `Callejón ${reg.tag}`,
+    hint: reg.cultureNote,
+    doors: ["up", "down", bodegaDoorFromCombat],
+    visited: false,
+    cleared: false,
+    obstacles: makeRoomObstacles("combat", floor, nextRand(run)),
+    pedestals: [],
+    pickups: [],
+    enemies: makeRoomEnemies(run, "combat", floor),
+    hazards: [],
+    spawnedEnemiesOnce: true,
+  };
+
+  const relicChoice = pickRandomUnownedRelic(run);
+  const relicDef = RELICS[relicChoice];
+  const relicCost = floor === 1 ? 0 : floor <= 3 ? 3 : 4;
+  const bodegaRoom: RoomData = {
+    id: `${floor}_bodega`,
+    gx: bodegaGx,
+    gy: 1,
+    kind: "bodega",
+    label: "La Bodega del Pana",
+    hint:
+      relicCost === 0
+        ? "Obsequio de bienvenida del pana + combo Arepa/Malta"
+        : "Compra reliquias o una Reina Pepiada con Chavitos",
+    doors: [combatDoorFromBodega],
+    visited: false,
+    cleared: true,
+    obstacles: makeRoomObstacles("bodega", floor, nextRand(run)),
+    pedestals: [
+      {
+        x: 315,
+        y: 330,
+        itemKind: "relic",
+        relicId: relicChoice,
+        title: relicDef.name,
+        subtitle: relicDef.desc,
+        cost: relicCost,
+        taken: false,
+      },
+      {
+        x: 545,
+        y: 330,
+        itemKind: "heal",
+        title: "Malta + Reina Pepiada",
+        subtitle: "+1 corazón de vida y dash fresco",
+        cost: 2,
+        taken: false,
+      },
+    ],
+    pickups: [],
+    enemies: [],
+    hazards: [],
+    spawnedEnemiesOnce: true,
+  };
+
+  const bossRoom: RoomData = {
+    id: `${floor}_boss`,
+    gx: 1,
+    gy: 0,
+    kind: "boss",
+    label: `Jefe · ${reg.legend}`,
+    hint: reg.tip,
+    doors: ["down"],
+    visited: false,
+    cleared: false,
+    obstacles: makeRoomObstacles("boss", floor, nextRand(run)),
+    pedestals: [],
+    pickups: [],
+    enemies: makeRoomEnemies(run, "boss", floor),
+    hazards: [],
+    spawnedEnemiesOnce: true,
+  };
+
+  run.rooms = [entryRoom, combatRoom, bodegaRoom, bossRoom];
+  run.currentRoomId = entryRoom.id;
+  run.player.x = WIDTH / 2;
+  run.player.y = FLOOR_BOTTOM - 58;
+  run.player.vx = 0;
+  run.player.vy = 0;
+  run.shots = [];
+  run.rings = [];
+  run.particles = [];
+  run.doorCooldown = 0.25;
+  if (run.relics.includes("marialionza") && run.player.shield === 0) {
+    run.player.shield = 1;
+  }
+  run.banner = `Piso ${floor} · ${reg.name} (${reg.mult}×)`;
+  run.bannerT = 2.6;
+}
+
+export function startRun(seed = 104729, callsign = "ChamoRunner", runId?: string): ActionRun {
+  const id = runId || `act_${seed}_${Math.abs((seed * 2654435761) | 0).toString(36).slice(0, 6)}`;
+  const run: ActionRun = {
+    runId: id,
+    callsign,
+    seed,
+    rngState: seed >>> 0 || 1,
+    rulesVersion: ACTION_RULES_VERSION,
+    tickCount: 0,
+    region: 1,
+    maxFloorReached: 1,
+    phase: "play",
+    outcome: null,
+    baseScore: 0,
+    score: 0,
+    kills: 0,
+    time: 0,
+    shake: 0,
+    hitstop: 0,
+    banner: "",
+    bannerT: 0,
+    relics: [],
+    rooms: [],
+    currentRoomId: "",
+    doorCooldown: 0,
+    roomTransitionT: 0,
+    roomTransitionDir: null,
+    player: {
+      x: WIDTH / 2,
+      y: FLOOR_BOTTOM - 58,
+      vx: 0,
+      vy: 0,
+      hp: MAX_HP,
+      maxHp: MAX_HP,
+      shield: 0,
+      coins: 1,
+      cd: 0,
+      dash: 0,
+      dashCd: 0,
+      dashVx: 0,
+      dashVy: 0,
+      invuln: 0,
+      facingX: 1,
+      facingY: -1,
+      stride: 0,
+      recoil: 0,
+      shotsFired: 0,
+      stepTimer: 0,
+    },
+    shots: [],
+    rings: [],
+    particles: [],
+    floatingTexts: [],
+    events: [],
+    moveLog: [],
+    nextId: 1,
+  };
+  buildFloorRooms(run, 1);
+  appendLog(run, "enter_floor", "Inicio en Piso 1: Caracas · Chacaíto y Tuy");
   return run;
 }
 
-export function choosePath(run: Run, deeper: boolean) {
-  if (run.phase !== "choice") return;
-  if (!deeper || run.room === rooms.length - 1) {
+export function applyRelic(run: ActionRun, id: RelicId): void {
+  if (!run.relics.includes(id)) {
+    run.relics.push(id);
+  }
+  const def = RELICS[id];
+  if (id === "arepa") {
+    run.player.maxHp = Math.min(HARD_MAX_HP, run.player.maxHp + 2);
+    run.player.hp = Math.min(run.player.maxHp, run.player.hp + 2);
+  }
+  if (id === "marialionza") {
+    run.player.shield = Math.min(2, run.player.shield + 1);
+    run.baseScore += 150;
+  }
+  if (id === "perla") {
+    run.baseScore += 150;
+  }
+  run.score = scoreWith(run.baseScore, regionInfo(run.region).mult);
+  run.banner = `${def.name} · ${def.desc}`;
+  run.bannerT = 2.6;
+  run.events.push("pickup");
+  addFloat(run, run.player.x, run.player.y - 34, def.name, def.badgeColor);
+  appendLog(run, `relic_${id}`, `Obtuvo ${def.name}`);
+}
+
+export function choosePath(run: ActionRun, action: "extract" | "next"): void {
+  const room = currentRoom(run);
+  if (run.phase !== "play" || room.kind !== "boss" || !room.cleared) return;
+
+  const mult = regionInfo(run.region).mult;
+  if (action === "extract") {
+    run.baseScore += 180;
+    run.score = scoreWith(run.baseScore, mult);
     run.phase = "won";
-    run.banner = {
-      title: "BOTÍN EXTRAÍDO",
-      subtitle: `${run.score} pts asegurados en el Teleférico`,
-      color: "#4ade80",
-      timer: 4,
-    };
-    return;
-  }
-
-  // Sorte (room 2) grants María Lionza's Sanctuary Blessing when pushing deeper!
-  if (run.room === 2) {
-    run.hp = Math.min(run.maxHp, run.hp + 2);
-    run.blessing = true;
-  }
-
-  run.room++;
-  if (hasRelic(run, "perla")) {
-    run.shield = Math.max(run.shield, 1);
-  }
-  run.enemies = spawnRoomEnemies(run);
-  run.pedestals = [];
-  run.shots = [];
-  run.enemyShots = [];
-  run.strikes = [];
-  run.decals = [];
-  run.particles = [];
-  run.player = { x: WIDTH / 2, y: FLOOR_BOTTOM - 52 };
-  run.playerVel = { x: 0, y: 0 };
-  run.facing = { x: 0, y: -1 };
-  run.aimDir = { x: 0, y: -1 };
-  run.dodge = 0;
-  run.invulnerable = 0.45;
-  run.shot = 0;
-  run.impact = 0;
-  run.lightning = 0;
-  run.hurtFlash = 0;
-  run.muzzleFlash = 0;
-  run.lastStrike = null;
-  run.dashTrail = [];
-  run.whistleKind = null;
-  run.phase = "fight";
-  const next = rooms[run.room];
-  run.banner = {
-    title: next.name.toUpperCase(),
-    subtitle: `${next.region} · ${next.multiplier}× multiplicador de puntos`,
-    color: next.color,
-    timer: 2.6,
-  };
-}
-
-function hurtPlayer(run: Run) {
-  if (run.invulnerable > 0) return;
-  if (run.shield > 0) {
-    run.shield -= 1;
-    run.invulnerable = 0.85;
-    run.hurtFlash = 0.14;
-    addParticles(run, run.player.x, run.player.y, "#67e8f9", 14, 160, 4);
-    return;
-  }
-  run.hp -= 1;
-  run.invulnerable = 0.95;
-  run.hurtFlash = 0.25;
-  run.hitstop = 0.035;
-  addParticles(run, run.player.x, run.player.y, "#fb7185", 14, 165, 4);
-}
-
-function damageEnemy(
-  run: Run,
-  enemy: Fighter,
-  damage: number,
-  knockX: number,
-  knockY: number,
-  applyPoison: boolean
-) {
-  if (enemy.hp <= 0) return;
-  enemy.hp -= damage;
-  enemy.hitFlash = 0.14;
-  run.impact = Math.max(run.impact, 0.09);
-
-  const kbScale = (hasRelic(run, "cuatro") ? 1.85 : 1.0) * (enemy.kind === "silbon" || enemy.kind === "sayona" ? 0.32 : 1.0);
-  enemy.vx += knockX * kbScale;
-  enemy.vy += knockY * kbScale;
-
-  if (applyPoison) {
-    enemy.poison = Math.max(enemy.poison, 3.0);
-    enemy.poisonTick = 0.75;
-  }
-
-  addParticles(run, enemy.x, enemy.y, rooms[run.room].color, 5, 115, 3);
-
-  if (enemy.hp <= 0) {
-    enemy.hp = 0;
-    run.score += Math.round(100 * rooms[run.room].multiplier);
-    run.hitstop = 0.032;
-    run.events.killCount += 1;
-    addParticles(run, enemy.x, enemy.y, rooms[run.room].color, 18, 190, 4.5);
-    addDecal(
+    run.outcome = "extracted";
+    run.banner = `¡Asegurado en Teleférico ${mult}×! ${run.score} pts`;
+    run.bannerT = 3.2;
+    run.events.push("extract");
+    appendLog(
       run,
-      enemy.x,
-      enemy.y,
-      enemy.radius * 1.15,
-      enemy.kind === "sayona" ? "#9333ea" : enemy.kind === "sentry" ? "#0284c7" : "#451a03",
-      0.32
+      "extract",
+      `Extracción asegurada en Piso ${run.region} (${mult}×) con ${run.score} pts`
+    );
+    return;
+  }
+
+  if (run.region >= 5) {
+    run.score = scoreWith(run.baseScore, 10);
+    run.phase = "won";
+    run.outcome = "cleared";
+    run.events.push("extract");
+    appendLog(run, "clear_dungeon", `Brecha completa 10× con ${run.score} pts`);
+    return;
+  }
+
+  const nextFloor = run.region + 1;
+  run.region = nextFloor;
+  run.maxFloorReached = Math.max(run.maxFloorReached, nextFloor);
+  run.score = scoreWith(run.baseScore, regionInfo(nextFloor).mult);
+  buildFloorRooms(run, nextFloor);
+  run.events.push("door");
+  appendLog(
+    run,
+    "breach_deeper",
+    `Bajó al Piso ${nextFloor}: ${regionInfo(nextFloor).name} (${regionInfo(nextFloor).mult}×)`
+  );
+}
+
+function hurtPlayer(run: ActionRun, dmg = 1): void {
+  const p = run.player;
+  if (p.invuln > 0 || p.dash > 0 || run.phase !== "play") return;
+  if (p.shield > 0) {
+    p.shield -= 1;
+    p.invuln = 0.85;
+    run.events.push("shield");
+    burst(run, p.x, p.y, "#fde047", 12, 160);
+    addFloat(run, p.x, p.y - 26, "¡Escudo de Sorte!", "#fde047");
+    return;
+  }
+  p.hp = Math.max(0, p.hp - dmg);
+  p.invuln = 0.9;
+  run.shake = 10;
+  run.hitstop = 0.04;
+  run.events.push("hit");
+  burst(run, p.x, p.y, "#fb7185", 14, 175);
+  addFloat(run, p.x, p.y - 24, `-${dmg} HP`, "#fb7185");
+  if (p.hp <= 0) {
+    run.phase = "lost";
+    run.outcome = "eliminated";
+    run.score = 0;
+    run.banner = "Caído en la incursión — botín perdido";
+    run.bannerT = 3.2;
+    run.events.push("dead");
+    appendLog(
+      run,
+      "eliminated",
+      `Eliminado en Piso ${run.region} (${currentRoom(run).label})`
     );
   }
 }
 
-export function getOrbitalPos(run: Run): Point {
-  return {
-    x: run.player.x + Math.cos(run.orbitalAngle) * 44,
-    y: run.player.y + Math.sin(run.orbitalAngle) * 44,
-  };
+function resolveCircleVsBox(
+  cx: number,
+  cy: number,
+  r: number,
+  bx: number,
+  by: number,
+  bw: number,
+  bh: number
+): [number, number] {
+  const hw = bw / 2;
+  const hh = bh / 2;
+  const nx = clamp(cx, bx - hw, bx + hw);
+  const ny = clamp(cy, by - hh, by + hh);
+  const dx = cx - nx;
+  const dy = cy - ny;
+  const d2 = dx * dx + dy * dy;
+  if (d2 >= r * r) return [cx, cy];
+  if (d2 > 0.0001) {
+    const d = Math.sqrt(d2);
+    const push = r - d;
+    return [cx + (dx / d) * push, cy + (dy / d) * push];
+  }
+  const ox = hw + r - Math.abs(cx - bx);
+  const oy = hh + r - Math.abs(cy - by);
+  if (ox < oy) return [cx + (cx < bx ? -ox : ox), cy];
+  return [cx, cy + (cy < by ? -oy : oy)];
 }
 
-function firePlayerShots(run: Run, aim: Point) {
-  const speedBoost = hasRelic(run, "guayoyo") ? 1.12 : 1.0;
-  const fireCooldown =
-    (run.blessing ? 0.16 : 0.22) * (hasRelic(run, "guayoyo") ? 0.68 : 1.0);
-  run.shot = fireCooldown;
-  run.muzzleFlash = 0.08;
-  run.recoil = 0.11;
-  run.aimDir = aim;
-  run.events.shotCount += 1;
+function pushOutOfObstacles(
+  x: number,
+  y: number,
+  r: number,
+  obstacles: Obstacle[]
+): [number, number] {
+  let rx = clamp(x, FLOOR_LEFT + r, FLOOR_RIGHT - r);
+  let ry = clamp(y, FLOOR_TOP + r, FLOOR_BOTTOM - r);
+  for (const ob of obstacles) {
+    if (ob.hp <= 0) continue;
+    [rx, ry] = resolveCircleVsBox(rx, ry, r, ob.x, ob.y, ob.w, ob.h);
+  }
+  return [
+    clamp(rx, FLOOR_LEFT + r, FLOOR_RIGHT - r),
+    clamp(ry, FLOOR_TOP + r, FLOOR_BOTTOM - r),
+  ];
+}
 
-  const baseDamage = 1 + (hasRelic(run, "catara") ? 1 : 0);
-  const angles = hasRelic(run, "catatumbo") ? [-0.24, 0, 0.24] : [0];
-  const baseAngle = Math.atan2(aim.y, aim.x);
-  const shotSpeed = 490 * speedBoost;
-  const color = hasRelic(run, "marialionza")
-    ? "#d8b4fe"
-    : hasRelic(run, "catatumbo")
-      ? "#7dd3fc"
-      : hasRelic(run, "catara")
-        ? "#fdba74"
-        : "#6ee7b7";
+function boxContains(x: number, y: number, r: number, ob: Obstacle): boolean {
+  return (
+    Math.abs(x - ob.x) <= ob.w / 2 + r && Math.abs(y - ob.y) <= ob.h / 2 + r
+  );
+}
 
-  for (const offset of angles) {
-    const a = baseAngle + offset;
-    // Signature Binding of Isaac tear momentum inheritance!
-    const vx = Math.cos(a) * shotSpeed + run.playerVel.x * 0.32;
-    const vy = Math.sin(a) * shotSpeed + run.playerVel.y * 0.32;
-    run.shots.push({
-      x: run.player.x + Math.cos(a) * 14,
-      y: run.player.y + Math.sin(a) * 14,
-      vx,
-      vy,
-      life: 0.92,
-      damage: baseDamage,
-      bounces: hasRelic(run, "cuatro") ? 2 : 0,
-      piercing: hasRelic(run, "perla"),
-      homing: hasRelic(run, "marialionza"),
-      poison: hasRelic(run, "catara"),
-      color,
-      hitIds: [],
-    });
+function spawnDrop(
+  run: ActionRun,
+  room: RoomData,
+  x: number,
+  y: number,
+  kind: "chavito" | "arepa",
+  value = 1
+): void {
+  const a = nextRand(run) * Math.PI * 2;
+  const sp = 55 + nextRand(run) * 65;
+  room.pickups.push({
+    id: run.nextId++,
+    x: clamp(x, FLOOR_LEFT + 34, FLOOR_RIGHT - 34),
+    y: clamp(y, FLOOR_TOP + 34, FLOOR_BOTTOM - 34),
+    vx: Math.cos(a) * sp,
+    vy: Math.sin(a) * sp,
+    kind,
+    value,
+    age: 0,
+  });
+}
+
+function enemyKilled(run: ActionRun, room: RoomData, e: Enemy): void {
+  if (e.decoy) {
+    run.baseScore += 25;
+    burst(run, e.x, e.y, "#c084fc", 10, 140);
+    return;
+  }
+  run.kills += 1;
+  run.baseScore += e.boss ? 260 : 75;
+  run.score = scoreWith(run.baseScore, regionInfo(run.region).mult);
+  burst(run, e.x, e.y, e.boss ? "#facc15" : "#22d3ee", e.boss ? 26 : 14, 195);
+  run.shake = Math.max(run.shake, e.boss ? 9 : 4);
+  run.events.push(e.boss ? "clear" : "hit");
+
+  // Drop Venezuelan Chavito coins and occasional Arepa healing!
+  const coinDrops = e.boss ? 3 : nextRand(run) < 0.72 ? 1 : 0;
+  for (let i = 0; i < coinDrops; i++) {
+    spawnDrop(run, room, e.x, e.y, "chavito", e.boss ? 2 : 1);
+  }
+  if ((e.boss && run.region < 5) || nextRand(run) < 0.16) {
+    spawnDrop(run, room, e.x, e.y, "arepa", 1);
   }
 }
 
-export function tick(run: Run, input: Input, elapsed: number) {
-  if (run.phase !== "fight" && run.phase !== "choice") return;
-  const dt = Math.min(0.034, Math.max(0, elapsed));
+export function step(run: ActionRun, rawInput: RunInput, dt = 1 / ACTION_HZ): void {
+  if (run.phase !== "play") return;
+  const p = run.player;
+  const room = currentRoom(run);
+
   run.time += dt;
-  run.step += 1;
+  run.tickCount += 1;
+  run.shake = Math.max(0, run.shake - dt * 28);
+  run.bannerT = Math.max(0, run.bannerT - dt);
+  run.doorCooldown = Math.max(0, run.doorCooldown - dt);
+  run.roomTransitionT = Math.max(0, run.roomTransitionT - dt);
+  p.invuln = Math.max(0, p.invuln - dt);
+  p.cd = Math.max(0, p.cd - dt);
+  p.dashCd = Math.max(0, p.dashCd - dt);
+  p.recoil = Math.max(0, p.recoil - dt * 6);
 
-  if (run.banner) {
-    run.banner.timer -= dt;
-    if (run.banner.timer <= 0) run.banner = null;
-  }
-
-  // Hitstop micro-freeze for crunchy impact feel
   if (run.hitstop > 0) {
     run.hitstop = Math.max(0, run.hitstop - dt);
     return;
   }
 
-  run.impact = Math.max(0, run.impact - dt);
-  run.lightning = Math.max(0, run.lightning - dt);
-  run.hurtFlash = Math.max(0, run.hurtFlash - dt);
-  run.muzzleFlash = Math.max(0, run.muzzleFlash - dt);
-  run.recoil = Math.max(0, run.recoil - dt);
-  run.dodge = Math.max(0, run.dodge - dt);
-  run.shot = Math.max(0, run.shot - dt);
-  run.invulnerable = Math.max(0, run.invulnerable - dt);
-  run.doorPulse = Math.max(0, run.doorPulse - dt);
-  run.orbitalAngle += dt * 3.8;
+  // Movement input
+  const mxLen = Math.hypot(rawInput.mx, rawInput.my);
+  const mx = mxLen > 1 ? rawInput.mx / mxLen : rawInput.mx;
+  const my = mxLen > 1 ? rawInput.my / mxLen : rawInput.my;
 
-  for (const trail of run.dashTrail) trail.alpha -= dt * 4.2;
-  run.dashTrail = run.dashTrail.filter((t) => t.alpha > 0.04);
-
-  for (const p of run.particles) {
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
-    p.vx *= Math.exp(-5 * dt);
-    p.vy *= Math.exp(-5 * dt);
-    p.life -= dt;
-  }
-  run.particles = run.particles.filter((p) => p.life > 0);
-
-  // Player Isaac physics (acceleration + friction + dash)
-  const moveDir = unit(input.move.x, input.move.y);
-  if (moveDir.x || moveDir.y) run.facing = moveDir;
-
-  if (input.dodge && run.dodge === 0) {
-    run.dodge = 0.78;
-    run.invulnerable = Math.max(run.invulnerable, 0.22);
-    run.events.dashCount += 1;
-    const dashDir = moveDir.x || moveDir.y ? moveDir : run.facing;
-    run.playerVel.x = dashDir.x * 580;
-    run.playerVel.y = dashDir.y * 580;
-    addParticles(run, run.player.x, run.player.y + 8, "#cbd5e1", 7, 90, 3);
+  const axLen = Math.hypot(rawInput.ax, rawInput.ay);
+  const ax = axLen > 0.1 ? rawInput.ax / axLen : 0;
+  const ay = axLen > 0.1 ? rawInput.ay / axLen : 0;
+  if (axLen > 0.1) {
+    p.facingX = ax;
+    p.facingY = ay;
+  } else if (mxLen > 0.1) {
+    p.facingX = mx;
+    p.facingY = my;
   }
 
-  const dashing = run.dodge > 0.56;
-  const maxSpeed = 258 * (hasRelic(run, "guayoyo") ? 1.28 : 1.0);
-  if (dashing) {
-    if (run.step % 2 === 0) {
-      run.dashTrail.push({ x: run.player.x, y: run.player.y, alpha: 0.75 });
+  // Dash initiation (+ Barlovento drum shockwave relic synergy!)
+  if (rawInput.dash && p.dashCd <= 0 && p.dash <= 0) {
+    const dx = mxLen > 0.1 ? mx : p.facingX;
+    const dy = myLenFallback(mxLen, p.facingX, p.facingY, mx, my);
+    const dLen = Math.hypot(dx, dy) || 1;
+    p.dashVx = (dx / dLen) * 575;
+    p.dashVy = (dy / dLen) * 575;
+    p.dash = 0.16;
+    p.dashCd = getDashCooldown(run);
+    run.events.push("dash");
+    burst(run, p.x, p.y, "#38bdf8", 8, 120);
+
+    if (run.relics.includes("tambor")) {
+      run.rings.push({
+        x: p.x,
+        y: p.y,
+        maxR: 112,
+        t: 0,
+        maxT: 0.28,
+        color: "#ec4899",
+      });
+      addFloat(run, p.x, p.y - 26, "¡Repique!", "#ec4899");
+      for (const e of room.enemies) {
+        if (e.hp <= 0) continue;
+        const dist = Math.hypot(e.x - p.x, e.y - p.y);
+        if (dist <= 112 + e.r) {
+          e.hp -= 2;
+          e.hitFlash = 0.16;
+          const kdx = (e.x - p.x) / (dist || 1);
+          const kdy = (e.y - p.y) / (dist || 1);
+          e.vx += kdx * 300;
+          e.vy += kdy * 300;
+          if (e.hp <= 0) enemyKilled(run, room, e);
+        }
+      }
+    }
+  }
+
+  // Player velocity & stride animation
+  const speed = getMoveSpeed(run);
+  if (p.dash > 0) {
+    p.dash -= dt;
+    p.vx = p.dashVx;
+    p.vy = p.dashVy;
+    // Bate de Béisbol deflects enemy bullets mid-dash!
+    if (run.relics.includes("bate")) {
+      for (const s of run.shots) {
+        if (s.enemy && Math.hypot(s.x - p.x, s.y - p.y) < 34) {
+          s.enemy = false;
+          s.vx = -s.vx * 1.45;
+          s.vy = -s.vy * 1.45;
+          s.dmg = getDamage(run) + 1;
+          s.color = "#f59e0b";
+          s.life = 0.9;
+          addFloat(run, p.x, p.y - 22, "¡Jonrón!", "#f59e0b");
+          burst(run, s.x, s.y, "#f59e0b", 6, 130);
+        }
+      }
     }
   } else {
-    const accel = 1950;
-    run.playerVel.x += moveDir.x * accel * dt;
-    run.playerVel.y += moveDir.y * accel * dt;
-    const friction = Math.exp(-10.5 * dt);
-    run.playerVel.x *= friction;
-    run.playerVel.y *= friction;
-    const spd = Math.hypot(run.playerVel.x, run.playerVel.y);
-    if (spd > maxSpeed) {
-      run.playerVel.x = (run.playerVel.x / spd) * maxSpeed;
-      run.playerVel.y = (run.playerVel.y / spd) * maxSpeed;
-    }
+    const targetVx = mx * speed;
+    const targetVy = my * speed;
+    const accel = Math.min(1, dt * 16);
+    p.vx += (targetVx - p.vx) * accel;
+    p.vy += (targetVy - p.vy) * accel;
   }
 
-  const obstacles = rooms[run.room].obstacles;
-  run.player.x += run.playerVel.x * dt;
-  run.player.y += run.playerVel.y * dt;
-  clampToRoom(run.player, PLAYER_RADIUS, obstacles);
-
-  const curSpeed = Math.hypot(run.playerVel.x, run.playerVel.y);
-  if (curSpeed > 25) {
-    run.stride += dt * (curSpeed * 0.065);
-    if (run.step % 11 === 0 && !dashing) {
-      addParticles(run, run.player.x, run.player.y + 12, "#94a3b866", 1, 25, 2.5);
-    }
+  const moveMag = Math.hypot(p.vx, p.vy);
+  if (moveMag > 25) {
+    p.stride += dt * (moveMag / 170) * 8.5;
+    p.stepTimer += dt;
+  } else {
+    p.stride *= Math.max(0, 1 - dt * 10);
   }
 
-  // Player shooting (Isaac Arrow keys OR mouse aim OR Space)
-  let aim: Point | null = null;
-  if (input.shootDir && (input.shootDir.x || input.shootDir.y)) {
-    aim = unit(input.shootDir.x, input.shootDir.y);
-  } else if (input.aim && input.fire) {
-    aim = unit(input.aim.x - run.player.x, input.aim.y - run.player.y);
-  } else if (input.fire) {
-    aim = run.facing;
+  const [px, py] = pushOutOfObstacles(
+    p.x + p.vx * dt,
+    p.y + p.vy * dt,
+    17,
+    room.obstacles
+  );
+  p.x = px;
+  p.y = py;
+
+  // Player firing (Isaac tear inheritance + Venezuelan cultural shot flavors)
+  if (axLen > 0.1 && p.cd <= 0) {
+    p.cd = getFireRate(run);
+    p.recoil = 1;
+    p.shotsFired += 1;
+    const baseDmg = getDamage(run);
+    const hasPrisma = run.relics.includes("prisma");
+    const hasCuatro = run.relics.includes("cuatro");
+    const hasCatatumbo = run.relics.includes("catatumbo");
+    const hasCatara = run.relics.includes("catara");
+
+    const shotSpeed = hasCatara ? 545 : 465;
+    const shotLife = hasCatatumbo ? 1.05 : 0.84;
+    const angles = hasCuatro ? [-0.14, 0.14] : [0];
+    const tricolor = ["#facc15", "#38bdf8", "#ef4444"];
+    const baseColor = hasPrisma
+      ? tricolor[p.shotsFired % 3]
+      : hasCatara
+        ? "#fb923c"
+        : hasCatatumbo
+          ? "#22d3ee"
+          : "#38bdf8";
+
+    const isChromaticHeavy = hasPrisma && p.shotsFired % 4 === 0;
+    const baseAngle = Math.atan2(ay, ax);
+
+    for (const offset of angles) {
+      const a = baseAngle + offset;
+      run.shots.push({
+        x: p.x + Math.cos(a) * 18,
+        y: p.y + Math.sin(a) * 18,
+        vx: Math.cos(a) * shotSpeed + p.vx * 0.28,
+        vy: Math.sin(a) * shotSpeed + p.vy * 0.28,
+        enemy: false,
+        r: isChromaticHeavy ? 8 : 6,
+        dmg: baseDmg + (isChromaticHeavy ? 1 : 0),
+        life: shotLife,
+        maxLife: shotLife,
+        color: baseColor,
+        pierce: isChromaticHeavy ? 1 : 0,
+        chain: hasCatatumbo ? 1 : 0,
+      });
+    }
+    run.events.push("shoot");
   }
 
-  if (aim && (aim.x || aim.y)) {
-    run.aimDir = aim;
-    if (run.shot === 0) {
-      firePlayerShots(run, aim);
+  // Update hazards (Catatumbo lightning telegraphs)
+  for (const h of room.hazards) {
+    h.t -= dt;
+    if (h.t <= 0 && !h.hit) {
+      h.hit = true;
+      run.events.push("hit");
+      burst(run, h.x, h.y, "#38bdf8", 16, 210);
+      run.rings.push({ x: h.x, y: h.y, maxR: h.r + 12, t: 0, maxT: 0.25, color: "#38bdf8" });
+      if (Math.hypot(p.x - h.x, p.y - h.y) <= h.r + 14) {
+        hurtPlayer(run, 1);
+      }
     }
   }
+  room.hazards = room.hazards.filter((h) => !h.hit);
 
-  // Update player shots (homing, bouncing, obstacle collision, enemy collision)
-  for (const shot of run.shots) {
-    if (shot.homing && run.enemies.length > 0) {
-      let nearest: Fighter | null = null;
-      let bestDist = 260;
-      for (const e of run.enemies) {
-        if (e.hp <= 0) continue;
-        const d = distance(shot, e);
-        if (d < bestDist) {
-          bestDist = d;
-          nearest = e;
-        }
-      }
-      if (nearest) {
-        const desired = unit(nearest.x - shot.x, nearest.y - shot.y);
-        const speed = Math.hypot(shot.vx, shot.vy) || 460;
-        shot.vx += desired.x * speed * 5.2 * dt;
-        shot.vy += desired.y * speed * 5.2 * dt;
-        const norm = unit(shot.vx, shot.vy);
-        shot.vx = norm.x * speed;
-        shot.vy = norm.y * speed;
-      }
-    }
+  if (
+    run.region === 4 &&
+    room.kind !== "bodega" &&
+    !room.cleared &&
+    room.hazards.length < 2 &&
+    nextRand(run) < dt * 0.85
+  ) {
+    room.hazards.push({
+      x: clamp(p.x + (nextRand(run) - 0.5) * 150, FLOOR_LEFT + 44, FLOOR_RIGHT - 44),
+      y: clamp(p.y + (nextRand(run) - 0.5) * 120, FLOOR_TOP + 44, FLOOR_BOTTOM - 44),
+      r: 42,
+      t: 0.9,
+      hit: false,
+    });
+  }
 
-    const prevX = shot.x;
-    const prevY = shot.y;
-    shot.x += shot.vx * dt;
-    shot.y += shot.vy * dt;
-    shot.life -= dt;
-    if (shot.life <= 0) continue;
-
-    // Wall collision / Cuatro bounce
-    let hitWall = false;
-    if (shot.x < FLOOR_LEFT + 6 || shot.x > FLOOR_RIGHT - 6) {
-      if (shot.bounces > 0) {
-        shot.vx *= -1;
-        shot.bounces -= 1;
-        shot.x = Math.min(FLOOR_RIGHT - 6, Math.max(FLOOR_LEFT + 6, shot.x));
-        addParticles(run, shot.x, shot.y, shot.color, 3, 70, 2);
-      } else {
-        hitWall = true;
-      }
-    }
-    if (shot.y < FLOOR_TOP + 6 || shot.y > FLOOR_BOTTOM - 6) {
-      if (shot.bounces > 0) {
-        shot.vy *= -1;
-        shot.bounces -= 1;
-        shot.y = Math.min(FLOOR_BOTTOM - 6, Math.max(FLOOR_TOP + 6, shot.y));
-        addParticles(run, shot.x, shot.y, shot.color, 3, 70, 2);
-      } else {
-        hitWall = true;
-      }
-    }
-    if (hitWall) {
-      addParticles(run, shot.x, shot.y, shot.color, 4, 80, 2.5);
-      shot.life = 0;
-      continue;
-    }
-
-    // Obstacle collision
-    const obsHit = pointHitsObstacle(shot, 5, obstacles);
-    if (obsHit) {
-      if (shot.bounces > 0) {
-        if (prevX <= obsHit.x || prevX >= obsHit.x + obsHit.w) shot.vx *= -1;
-        else shot.vy *= -1;
-        shot.x = prevX;
-        shot.y = prevY;
-        shot.bounces -= 1;
-      } else {
-        addParticles(run, shot.x, shot.y, shot.color, 4, 75, 2.5);
-        shot.life = 0;
-        continue;
-      }
-    }
-
-    // Sayona decoys absorb non-piercing shots
+  // Update shots & collisions
+  const nextShots: Shot[] = [];
+  for (const s of run.shots) {
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    s.life -= dt;
     if (
-      run.room === 1 &&
-      !shot.piercing &&
-      run.enemies.some(
-        (e) =>
-          e.kind === "sayona" &&
-          e.windup > 0 &&
-          echoes(e).some((echo) => distance(shot, echo) < 18)
-      )
+      s.life <= 0 ||
+      s.x < FLOOR_LEFT ||
+      s.x > FLOOR_RIGHT ||
+      s.y < FLOOR_TOP ||
+      s.y > FLOOR_BOTTOM
     ) {
-      addParticles(run, shot.x, shot.y, "#e879f9", 6, 95, 2.5);
-      shot.life = 0;
       continue;
     }
 
-    // Enemy hit check
-    for (const enemy of run.enemies) {
-      if (enemy.hp <= 0 || shot.hitIds.includes(enemy.id)) continue;
-      if (distance(shot, enemy) < enemy.radius + 7) {
-        const dir = unit(shot.vx, shot.vy);
-        damageEnemy(run, enemy, shot.damage, dir.x * 165, dir.y * 165, shot.poison);
-        shot.hitIds.push(enemy.id);
-        if (!shot.piercing) {
-          shot.life = 0;
-          break;
+    let hitWall = false;
+    for (const ob of room.obstacles) {
+      if (ob.hp <= 0) continue;
+      if (boxContains(s.x, s.y, s.r, ob)) {
+        hitWall = true;
+        if (!s.enemy && ob.destructible) {
+          ob.hp -= 1;
+          burst(run, s.x, s.y, "#fbbf24", 6, 110);
+          if (ob.hp <= 0 && nextRand(run) < 0.45) {
+            spawnDrop(run, room, ob.x, ob.y, "chavito", 1);
+          }
         }
-      }
-    }
-  }
-  run.shots = run.shots.filter((s) => s.life > 0);
-
-  // If room is cleared ("choice"), let player pick up Venezuelan relic pedestal & walk through physical doors!
-  if (run.phase === "choice") {
-    for (const ped of run.pedestals) {
-      if (distance(run.player, ped) < 34) {
-        applyRelic(run, ped.relicId);
-        run.pedestals = [];
         break;
       }
     }
-    // Check walking into the physical top doors!
-    if (run.player.y <= FLOOR_TOP + PLAYER_RADIUS + 8) {
-      if (Math.abs(run.player.x - EXTRACT_DOOR.x) < EXTRACT_DOOR.w * 0.48) {
-        choosePath(run, false);
-        return;
-      }
-      if (Math.abs(run.player.x - NEXT_DOOR.x) < NEXT_DOOR.w * 0.48) {
-        choosePath(run, true);
-        return;
-      }
-    }
-    return;
-  }
+    if (hitWall) continue;
 
-  // Cristal del Roraima orbital: blocks enemy shots & damages enemies on contact
-  const orbital = hasRelic(run, "roraima") ? getOrbitalPos(run) : null;
-  if (orbital) {
-    for (const enemy of run.enemies) {
-      if (enemy.hp > 0 && enemy.hitFlash === 0 && distance(orbital, enemy) < enemy.radius + 11) {
-        const dir = unit(enemy.x - orbital.x, enemy.y - orbital.y);
-        damageEnemy(run, enemy, 1, dir.x * 190, dir.y * 190, false);
+    if (s.enemy) {
+      if (Math.hypot(s.x - p.x, s.y - p.y) <= s.r + 14) {
+        hurtPlayer(run, s.dmg);
+        continue;
       }
-    }
-  }
-
-  // Update timed sky lightning strikes (Catatumbo)
-  for (const strike of run.strikes) {
-    strike.timer -= dt;
-    if (strike.timer <= 0) {
-      run.lightning = 0.2;
-      run.lastStrike = { x: strike.x, y: strike.y };
-      addParticles(run, strike.x, strike.y, "#7dd3fc", 16, 190, 4);
-      addDecal(run, strike.x, strike.y, strike.radius * 0.42, "#0c4a6e", 0.42);
-      if (distance(strike, run.player) < strike.radius) {
-        hurtPlayer(run);
-      }
-    }
-  }
-  run.strikes = run.strikes.filter((s) => s.timer > 0);
-
-  // Update enemy projectiles
-  for (const eshot of run.enemyShots) {
-    eshot.x += eshot.vx * dt;
-    eshot.y += eshot.vy * dt;
-    eshot.life -= dt;
-    if (eshot.life <= 0) continue;
-
-    if (
-      eshot.x < FLOOR_LEFT + 4 ||
-      eshot.x > FLOOR_RIGHT - 4 ||
-      eshot.y < FLOOR_TOP + 4 ||
-      eshot.y > FLOOR_BOTTOM - 4 ||
-      pointHitsObstacle(eshot, eshot.radius * 0.7, obstacles)
-    ) {
-      addParticles(run, eshot.x, eshot.y, eshot.color, 3, 65, 2.2);
-      eshot.life = 0;
+      nextShots.push(s);
       continue;
     }
 
-    if (orbital && distance(eshot, orbital) < eshot.radius + 12) {
-      addParticles(run, eshot.x, eshot.y, "#34d399", 6, 110, 3);
-      eshot.life = 0;
-      continue;
-    }
+    // Player shot vs enemies
+    let consumed = false;
+    for (const e of room.enemies) {
+      if (e.hp <= 0) continue;
+      if (Math.hypot(s.x - e.x, s.y - e.y) <= s.r + e.r) {
+        e.hp -= s.dmg;
+        e.hitFlash = 0.14;
+        const len = Math.hypot(s.vx, s.vy) || 1;
+        const kb = run.relics.includes("bate") ? 210 : run.relics.includes("catara") ? 170 : 120;
+        e.vx += (s.vx / len) * kb;
+        e.vy += (s.vy / len) * kb;
+        burst(run, s.x, s.y, s.color, 6, 120);
 
-    if (distance(eshot, run.player) < eshot.radius + PLAYER_RADIUS - 3) {
-      hurtPlayer(run);
-      eshot.life = 0;
-    }
-  }
-  run.enemyShots = run.enemyShots.filter((s) => s.life > 0);
-
-  // Enemy AI & movement
-  for (const enemy of run.enemies) {
-    if (enemy.hp <= 0) continue;
-    enemy.hitFlash = Math.max(0, enemy.hitFlash - dt);
-
-    // Poison DoT from Catara Picante
-    if (enemy.poison > 0) {
-      enemy.poison -= dt;
-      enemy.poisonTick -= dt;
-      if (enemy.poisonTick <= 0) {
-        enemy.poisonTick = 0.75;
-        damageEnemy(run, enemy, 1, 0, 0, false);
-        if (enemy.hp <= 0) continue;
-      }
-    }
-
-    // Apply knockback velocity with friction
-    if (Math.hypot(enemy.vx, enemy.vy) > 4) {
-      enemy.x += enemy.vx * dt;
-      enemy.y += enemy.vy * dt;
-      enemy.vx *= Math.exp(-9 * dt);
-      enemy.vy *= Math.exp(-9 * dt);
-      clampToRoom(enemy, enemy.radius, obstacles);
-    }
-
-    // Rider / Silbon charge state
-    if (enemy.charging > 0) {
-      enemy.charging -= dt;
-      const chargeSpeed = enemy.kind === "silbon" ? 440 : 420;
-      enemy.x += enemy.charge.x * chargeSpeed * dt;
-      enemy.y += enemy.charge.y * chargeSpeed * dt;
-      clampToRoom(enemy, enemy.radius, obstacles);
-      if (run.step % 3 === 0) {
-        addDecal(run, enemy.x, enemy.y + 10, 7, "#0f172a", 0.25);
-      }
-      if (distance(enemy, run.player) < enemy.radius + PLAYER_RADIUS - 2) {
-        hurtPlayer(run);
-      }
-      continue;
-    }
-
-    // Windup telegraph state
-    if (enemy.windup > 0) {
-      enemy.windup -= dt;
-      if (enemy.windup <= 0) {
-        if (enemy.kind === "rider") {
-          enemy.charging = 0.36;
-          enemy.charge = unit(enemy.target.x - enemy.x, enemy.target.y - enemy.y);
-        } else if (enemy.kind === "buhonero") {
-          const base = Math.atan2(enemy.target.y - enemy.y, enemy.target.x - enemy.x);
-          for (const spread of [-0.34, 0, 0.34]) {
-            run.enemyShots.push({
-              x: enemy.x,
-              y: enemy.y,
-              vx: Math.cos(base + spread) * 235,
-              vy: Math.sin(base + spread) * 235,
-              life: 2.2,
-              radius: 6,
-              color: "#fbbf24",
-            });
-          }
-        } else if (enemy.kind === "sayona") {
-          // 6-orb violet spectral tear ring + teleport toward mist
-          const base = run.time;
-          for (let k = 0; k < 6; k++) {
-            const a = base + (k * Math.PI * 2) / 6;
-            run.enemyShots.push({
-              x: enemy.x,
-              y: enemy.y,
-              vx: Math.cos(a) * 195,
-              vy: Math.sin(a) * 195,
-              life: 2.6,
-              radius: 7,
-              color: "#e879f9",
-            });
-          }
-          addDecal(run, enemy.x, enemy.y, 18, "#581c87", 0.3);
-        } else if (enemy.kind === "guardian") {
-          const base = (enemy.attackMode++ % 2) * (Math.PI / 4);
-          for (let k = 0; k < 4; k++) {
-            const a = base + (k * Math.PI) / 2;
-            run.enemyShots.push({
-              x: enemy.x,
-              y: enemy.y,
-              vx: Math.cos(a) * 205,
-              vy: Math.sin(a) * 205,
-              life: 2.5,
-              radius: 6.5,
-              color: "#4ade80",
-            });
-          }
-        } else if (enemy.kind === "wisp") {
-          const dir = unit(run.player.x - enemy.x, run.player.y - enemy.y);
-          run.enemyShots.push({
-            x: enemy.x,
-            y: enemy.y,
-            vx: dir.x * 230,
-            vy: dir.y * 230,
-            life: 2.0,
-            radius: 5.5,
-            color: "#67e8f9",
-          });
-        } else if (enemy.kind === "sentry") {
-          const base = (enemy.attackMode++ % 2) * (Math.PI / 4);
-          for (let k = 0; k < 4; k++) {
-            const a = base + (k * Math.PI) / 2;
-            run.enemyShots.push({
-              x: enemy.x,
-              y: enemy.y,
-              vx: Math.cos(a) * 235,
-              vy: Math.sin(a) * 235,
-              life: 2.2,
-              radius: 6,
-              color: "#38bdf8",
-            });
-          }
-          run.strikes.push({
-            x: enemy.target.x,
-            y: enemy.target.y,
-            radius: 56,
-            timer: 0.65,
-            maxTimer: 0.65,
-            color: "#38bdf8",
-          });
-        } else if (enemy.kind === "silbon") {
-          const enraged = enemy.hp <= enemy.maxHp / 2;
-          if (enemy.attackMode === 0) {
-            // Distant whistle -> he was RIGHT NEAR YOU: sudden ambush lunge!
-            enemy.charging = enraged ? 0.42 : 0.34;
-            enemy.charge = unit(run.player.x - enemy.x, run.player.y - enemy.y);
-            if (distance(enemy.target, run.player) < attackRadius(run.room, enemy)) {
-              hurtPlayer(run);
-            }
-          } else {
-            // Loud/close whistle -> bone spiral volley from afar!
-            const count = enraged ? 10 : 7;
-            const base = run.time * 1.4;
-            for (let k = 0; k < count; k++) {
-              const a = base + (k * Math.PI * 2) / count;
-              run.enemyShots.push({
-                x: enemy.x,
-                y: enemy.y,
-                vx: Math.cos(a) * (enraged ? 245 : 210),
-                vy: Math.sin(a) * (enraged ? 245 : 210),
-                life: 2.8,
-                radius: 7,
-                color: "#fed7aa",
-                bone: true,
-              });
-            }
+        if (s.chain > 0) {
+          const other = room.enemies.find(
+            (o) => o.id !== e.id && o.hp > 0 && Math.hypot(o.x - e.x, o.y - e.y) < 160
+          );
+          if (other) {
+            other.hp -= 1;
+            other.hitFlash = 0.14;
+            burst(run, other.x, other.y, "#38bdf8", 5, 100);
+            if (other.hp <= 0) enemyKilled(run, room, other);
           }
         }
-      }
-      continue;
-    }
 
-    // Cooldown + movement
-    enemy.cooldown -= dt;
-    const dist = distance(enemy, run.player);
-    const triggerRange =
-      enemy.kind === "silbon" || enemy.kind === "sentry" || enemy.kind === "buhonero"
-        ? 380
-        : enemy.kind === "sayona"
-          ? 290
-          : 230;
-
-    if (dist < triggerRange && enemy.cooldown <= 0) {
-      enemy.target = { ...run.player };
-      if (enemy.kind === "silbon") {
-        const enraged = enemy.hp <= enemy.maxHp / 2;
-        enemy.attackMode = (enemy.attackMode + 1) % 2;
-        enemy.windup = enraged ? 0.62 : 0.82;
-        enemy.cooldown = enraged ? 0.65 : 1.05;
-        run.whistle += 1;
-        if (enemy.attackMode === 0) {
-          run.whistleKind = "far";
-          run.events.whistleFarCount += 1;
+        if (e.hp <= 0) {
+          enemyKilled(run, room, e);
+        }
+        if (s.pierce > 0) {
+          s.pierce -= 1;
         } else {
-          run.whistleKind = "near";
-          run.events.whistleNearCount += 1;
+          consumed = true;
         }
+        break;
+      }
+    }
+    if (!consumed) nextShots.push(s);
+  }
+  run.shots = nextShots;
+
+  // Update Enemies
+  const yareAura = run.relics.includes("yare");
+  for (const e of room.enemies) {
+    if (e.hp <= 0) continue;
+    e.t += dt;
+    e.cd -= dt;
+    e.hitFlash = Math.max(0, e.hitFlash - dt);
+
+    const dx = p.x - e.x;
+    const dy = p.y - e.y;
+    const d = Math.hypot(dx, dy) || 1;
+    if (Math.abs(dx) > 6) e.facingX = dx >= 0 ? 1 : -1;
+
+    const auraSlow = yareAura && d < 165 ? 0.78 : 1;
+
+    if (e.kind === "rider") {
+      if (e.charge > 0) {
+        e.charge -= dt;
+        e.vx = e.cx * 365 * auraSlow;
+        e.vy = e.cy * 365 * auraSlow;
+      } else if (e.cd <= 0 && d < 285) {
+        e.cx = dx / d;
+        e.cy = dy / d;
+        e.charge = 0.45;
+        e.cd = 1.9;
       } else {
-        enemy.windup = enemy.kind === "rider" ? 0.56 : 0.62;
-        enemy.cooldown = enemy.kind === "sayona" ? 1.25 : 1.45;
+        e.vx += ((dx / d) * e.speed * auraSlow - e.vx) * Math.min(1, dt * 6);
+        e.vy += ((dy / d) * e.speed * auraSlow - e.vy) * Math.min(1, dt * 6);
+      }
+    } else if (e.kind === "diablo") {
+      // Yare dancing zigzag + rhythmic maraca triple burst
+      const strafeX = -dy / d;
+      const strafeY = dx / d;
+      const dance = Math.sin(e.t * 5.2 + e.animSeed);
+      const targetVx = ((dx / d) * 0.7 + strafeX * dance * 0.75) * e.speed * auraSlow;
+      const targetVy = ((dy / d) * 0.7 + strafeY * dance * 0.75) * e.speed * auraSlow;
+      e.vx += (targetVx - e.vx) * Math.min(1, dt * 7);
+      e.vy += (targetVy - e.vy) * Math.min(1, dt * 7);
+      if (e.cd <= 0) {
+        e.cd = e.boss ? 1.45 : 1.95;
+        const count = e.boss ? 5 : 3;
+        const baseA = Math.atan2(dy, dx);
+        const half = ((count - 1) * 0.26) / 2;
+        for (let i = 0; i < count; i++) {
+          const a = baseA - half + i * 0.26;
+          run.shots.push({
+            x: e.x,
+            y: e.y,
+            vx: Math.cos(a) * 235,
+            vy: Math.sin(a) * 235,
+            enemy: true,
+            r: 6,
+            dmg: 1,
+            life: 1.8,
+            maxLife: 1.8,
+            color: "#ef4444",
+            pierce: 0,
+            chain: 0,
+          });
+        }
+      }
+    } else if (e.kind === "buhonero" || e.kind === "sentry") {
+      // Hovering drone / turret firing staggered shots
+      const keepDist = e.kind === "sentry" ? 210 : 175;
+      const pushDir = d < keepDist - 35 ? -0.6 : d > keepDist + 40 ? 0.8 : 0.1;
+      const strafe = Math.sin(e.t * 2.4 + e.animSeed);
+      const tvx = ((dx / d) * pushDir - (dy / d) * strafe * 0.8) * e.speed * auraSlow;
+      const tvy = ((dy / d) * pushDir + (dx / d) * strafe * 0.8) * e.speed * auraSlow;
+      e.vx += (tvx - e.vx) * Math.min(1, dt * 5);
+      e.vy += (tvy - e.vy) * Math.min(1, dt * 5);
+      if (e.cd <= 0) {
+        e.cd = e.boss ? 1.2 : 1.7;
+        const baseA = Math.atan2(dy, dx);
+        const spread = e.boss ? [-0.3, 0, 0.3] : [-0.15, 0.15];
+        for (const off of spread) {
+          const a = baseA + off;
+          run.shots.push({
+            x: e.x,
+            y: e.y,
+            vx: Math.cos(a) * 230,
+            vy: Math.sin(a) * 230,
+            enemy: true,
+            r: 6,
+            dmg: 1,
+            life: 2.0,
+            maxLife: 2.0,
+            color: e.kind === "sentry" ? "#38bdf8" : "#f97316",
+            pierce: 0,
+            chain: 0,
+          });
+        }
+      }
+    } else if (e.kind === "sayona") {
+      e.vx += ((dx / d) * e.speed * auraSlow - e.vx) * Math.min(1, dt * 5);
+      e.vy += ((dy / d) * e.speed * auraSlow - e.vy) * Math.min(1, dt * 5);
+      if (e.cd <= 0) {
+        e.cd = e.decoy ? 2.4 : 1.5;
+        const a = Math.atan2(dy, dx);
+        run.shots.push({
+          x: e.x,
+          y: e.y,
+          vx: Math.cos(a) * 245,
+          vy: Math.sin(a) * 245,
+          enemy: true,
+          r: 7,
+          dmg: 1,
+          life: 1.9,
+          maxLife: 1.9,
+          color: "#c084fc",
+          pierce: 0,
+          chain: 0,
+        });
+      }
+    } else if (e.kind === "silbon") {
+      if (!e.phase2 && e.hp <= e.maxHp * 0.55) {
+        e.phase2 = true;
+        e.speed = 152;
+        run.events.push("whistle");
+        run.banner = "¡El Silbón entra en Fase 2!";
+        run.bannerT = 2.0;
+        run.rings.push({ x: e.x, y: e.y, maxR: 150, t: 0, maxT: 0.4, color: "#34d399" });
+      }
+      e.vx += ((dx / d) * e.speed * auraSlow - e.vx) * Math.min(1, dt * 6);
+      e.vy += ((dy / d) * e.speed * auraSlow - e.vy) * Math.min(1, dt * 6);
+      if (e.cd <= 0) {
+        e.cd = e.phase2 ? 1.1 : 1.65;
+        const bolts = e.phase2 ? 8 : 5;
+        const rot = e.t * 0.9;
+        for (let i = 0; i < bolts; i++) {
+          const a = rot + (Math.PI * 2 * i) / bolts;
+          run.shots.push({
+            x: e.x,
+            y: e.y,
+            vx: Math.cos(a) * 215,
+            vy: Math.sin(a) * 215,
+            enemy: true,
+            r: 7,
+            dmg: 1,
+            life: 2.2,
+            maxLife: 2.2,
+            color: "#34d399",
+            pierce: 0,
+            chain: 0,
+          });
+        }
       }
     } else {
-      const preferredDist =
-        enemy.kind === "buhonero" || enemy.kind === "sentry" ? 165 : 42;
-      const spdMap: Record<EnemyKind, number> = {
-        rider: 98,
-        buhonero: 78,
-        sayona: 112,
-        guardian: 84,
-        wisp: 122,
-        sentry: 68,
-        silbon: enemy.hp <= enemy.maxHp / 2 ? 132 : 104,
-      };
-      const dir = unit(run.player.x - enemy.x, run.player.y - enemy.y);
-      const sign = dist > preferredDist ? 1 : dist < preferredDist - 35 ? -0.6 : 0;
-      if (sign !== 0) {
-        enemy.x += dir.x * sign * spdMap[enemy.kind] * dt;
-        enemy.y += dir.y * sign * spdMap[enemy.kind] * dt;
-        enemy.stride += dt * 7;
-        clampToRoom(enemy, enemy.radius, obstacles);
+      // guardian / anima
+      e.vx += ((dx / d) * e.speed * auraSlow - e.vx) * Math.min(1, dt * 6);
+      e.vy += ((dy / d) * e.speed * auraSlow - e.vy) * Math.min(1, dt * 6);
+      if (e.boss && e.cd <= 0) {
+        e.cd = 1.6;
+        for (let i = 0; i < 6; i++) {
+          const a = e.t + (Math.PI * 2 * i) / 6;
+          run.shots.push({
+            x: e.x,
+            y: e.y,
+            vx: Math.cos(a) * 205,
+            vy: Math.sin(a) * 205,
+            enemy: true,
+            r: 6,
+            dmg: 1,
+            life: 2.0,
+            maxLife: 2.0,
+            color: "#22d3ee",
+            pierce: 0,
+            chain: 0,
+          });
+        }
       }
     }
 
-    // Contact damage
-    if (distance(enemy, run.player) < enemy.radius + PLAYER_RADIUS - 3) {
-      hurtPlayer(run);
+    const [ex, ey] = pushOutOfObstacles(
+      e.x + e.vx * dt,
+      e.y + e.vy * dt,
+      e.r,
+      room.obstacles
+    );
+    e.x = ex;
+    e.y = ey;
+
+    if (Math.hypot(p.x - e.x, p.y - e.y) <= e.r + 14) {
+      hurtPlayer(run, 1);
+    }
+  }
+  room.enemies = room.enemies.filter((e) => e.hp > 0);
+
+  // Room clear detection (combat & boss rooms)
+  if (!room.cleared && room.enemies.length === 0) {
+    room.cleared = true;
+    run.events.push("clear");
+    if (room.kind === "boss") {
+      if (run.region >= 5) {
+        run.score = scoreWith(run.baseScore + 320, 10);
+        run.baseScore += 320;
+        run.phase = "won";
+        run.outcome = "cleared";
+        run.banner = `¡El Silbón vencido! Brecha 10× completa (${run.score} pts)`;
+        run.bannerT = 3.5;
+        run.events.push("extract");
+        appendLog(
+          run,
+          "clear_boss",
+          `Venció a El Silbón en Piso 5 (10×) con ${run.score} pts`
+        );
+        return;
+      }
+      run.banner = `${room.label} despejado · Puertas Norte abiertas (Teleférico vs Portal)`;
+      run.bannerT = 2.8;
+      appendLog(
+        run,
+        "clear_boss",
+        `Derrotó al jefe de Piso ${run.region}: ${regionInfo(run.region).legend}`
+      );
+    } else {
+      spawnDrop(run, room, WIDTH / 2, HEIGHT / 2, "chavito", 2);
+      run.banner = "Sala despejada · Puertas abiertas";
+      run.bannerT = 1.9;
+      appendLog(
+        run,
+        "clear_room",
+        `Despejó ${room.label} (Piso ${run.region})`
+      );
     }
   }
 
-  run.enemies = run.enemies.filter((e) => e.hp > 0);
+  // Pickups (Chavito coins + Arepa Reina Pepiada healing with magnetic pull)
+  const magnetRadius = run.relics.includes("perla") ? 130 : 78;
+  const remainingPickups: Pickup[] = [];
+  for (const pk of room.pickups) {
+    pk.age += dt;
+    pk.vx *= Math.max(0, 1 - dt * 5);
+    pk.vy *= Math.max(0, 1 - dt * 5);
+    const pd = Math.hypot(p.x - pk.x, p.y - pk.y);
+    if (pk.age > 0.28 && pd < magnetRadius && pd > 1) {
+      pk.x += ((p.x - pk.x) / pd) * 260 * dt;
+      pk.y += ((p.y - pk.y) / pd) * 260 * dt;
+    }
+    pk.x = clamp(pk.x + pk.vx * dt, FLOOR_LEFT + 22, FLOOR_RIGHT - 22);
+    pk.y = clamp(pk.y + pk.vy * dt, FLOOR_TOP + 22, FLOOR_BOTTOM - 22);
 
-  if (run.hp <= 0) {
-    run.hp = 0;
-    run.score = 0;
-    run.phase = "lost";
-    run.banner = {
-      title: "BOTÍN PERDIDO",
-      subtitle: `Caíste en ${rooms[run.room].name}`,
-      color: "#fb7185",
-      timer: 5,
-    };
-  } else if (run.enemies.length === 0) {
-    run.score += Math.round(150 * rooms[run.room].multiplier);
-    run.enemyShots = [];
-    run.strikes = [];
-    run.events.clearCount += 1;
+    if (Math.hypot(p.x - pk.x, p.y - pk.y) <= 28 && pk.age > 0.15) {
+      if (pk.kind === "chavito") {
+        p.coins += pk.value;
+        run.baseScore += pk.value * 35;
+        run.score = scoreWith(run.baseScore, regionInfo(run.region).mult);
+        run.events.push("vault");
+        addFloat(run, pk.x, pk.y - 16, `+${pk.value} Chavito${pk.value > 1 ? "s" : ""}`, "#facc15");
+      } else {
+        if (p.hp < p.maxHp) {
+          p.hp = Math.min(p.maxHp, p.hp + 1);
+          addFloat(run, pk.x, pk.y - 16, "+½ Arepa ❤️", "#4ade80");
+        } else {
+          run.baseScore += 60;
+          run.score = scoreWith(run.baseScore, regionInfo(run.region).mult);
+          addFloat(run, pk.x, pk.y - 16, "Arepa +60 pts", "#fde047");
+        }
+        run.events.push("pickup");
+      }
+      continue;
+    }
+    remainingPickups.push(pk);
+  }
+  room.pickups = remainingPickups;
 
-    if (run.room === rooms.length - 1) {
-      run.phase = "won";
-      run.banner = {
-        title: "¡EL SILBÓN DERROTADO · 10×!",
-        subtitle: `Extracción automática: ${run.score.toLocaleString()} pts`,
-        color: "#facc15",
-        timer: 6,
-      };
-    } else {
-      run.phase = "choice";
-      run.doorPulse = 1.2;
-      run.events.doorCount += 1;
-      run.pedestals = spawnPedestals(run);
-      run.banner = {
-        title: "PUERTAS ABIERTAS",
-        subtitle: "Toma una Reliquia y cruza: Extraer (izq.) o Seguir (der.)",
-        color: "#4ade80",
-        timer: 3.4,
-      };
+  // Pedestal interaction (Bodega del Pana & Relic pedestals)
+  for (const ped of room.pedestals) {
+    if (ped.taken) continue;
+    if (Math.hypot(p.x - ped.x, p.y - ped.y) <= 32) {
+      if (p.coins < ped.cost) {
+        if (run.tickCount % 45 === 0) {
+          addFloat(run, ped.x, ped.y - 26, `Faltan ${ped.cost} Chavitos`, "#f87171");
+        }
+        continue;
+      }
+      p.coins -= ped.cost;
+      ped.taken = true;
+      if (ped.itemKind === "relic" && ped.relicId) {
+        applyRelic(run, ped.relicId);
+      } else {
+        p.hp = Math.min(p.maxHp, p.hp + 2);
+        p.dashCd = 0;
+        run.events.push("pickup");
+        addFloat(run, ped.x, ped.y - 24, "+2 HP · ¡Fría!", "#4ade80");
+        appendLog(run, "bodega_heal", `Compró ${ped.title} en La Bodega del Pana`);
+      }
     }
   }
+
+  // Door Transitions (Isaac N/S/E/W + Boss Extract / Next)
+  if (run.doorCooldown <= 0 && room.cleared) {
+    // Boss special North doors: Teleférico EXTRACT vs Portal BREACH DEEPER
+    if (room.kind === "boss" && p.y <= FLOOR_TOP + 24) {
+      if (Math.abs(p.x - EXTRACT_DOOR.x) < 42) {
+        choosePath(run, "extract");
+        return;
+      }
+      if (Math.abs(p.x - NEXT_DOOR.x) < 42) {
+        choosePath(run, "next");
+        return;
+      }
+    }
+
+    let chosenDoor: DoorSide | null = null;
+    if (room.doors.includes("up") && p.y <= FLOOR_TOP + 24 && Math.abs(p.x - WIDTH / 2) < 40) {
+      chosenDoor = "up";
+    } else if (room.doors.includes("down") && p.y >= FLOOR_BOTTOM - 24 && Math.abs(p.x - WIDTH / 2) < 40) {
+      chosenDoor = "down";
+    } else if (room.doors.includes("left") && p.x <= FLOOR_LEFT + 24 && Math.abs(p.y - HEIGHT / 2) < 40) {
+      chosenDoor = "left";
+    } else if (room.doors.includes("right") && p.x >= FLOOR_RIGHT - 24 && Math.abs(p.y - HEIGHT / 2) < 40) {
+      chosenDoor = "right";
+    }
+
+    if (chosenDoor) {
+      const deltas: Record<DoorSide, { dx: number; dy: number; spawnX: number; spawnY: number }> = {
+        up: { dx: 0, dy: -1, spawnX: WIDTH / 2, spawnY: FLOOR_BOTTOM - 46 },
+        down: { dx: 0, dy: 1, spawnX: WIDTH / 2, spawnY: FLOOR_TOP + 46 },
+        left: { dx: -1, dy: 0, spawnX: FLOOR_RIGHT - 46, spawnY: HEIGHT / 2 },
+        right: { dx: 1, dy: 0, spawnX: FLOOR_LEFT + 46, spawnY: HEIGHT / 2 },
+      };
+      const delta = deltas[chosenDoor];
+      const nextRoom = run.rooms.find(
+        (r) => r.gx === room.gx + delta.dx && r.gy === room.gy + delta.dy
+      );
+      if (nextRoom) {
+        run.currentRoomId = nextRoom.id;
+        p.x = delta.spawnX;
+        p.y = delta.spawnY;
+        p.vx = 0;
+        p.vy = 0;
+        p.invuln = Math.max(p.invuln, 0.35);
+        run.shots = [];
+        run.rings = [];
+        run.doorCooldown = 0.35;
+        run.roomTransitionT = 0.24;
+        run.roomTransitionDir = chosenDoor;
+        run.events.push("door");
+        if (!nextRoom.visited) {
+          nextRoom.visited = true;
+          run.banner = `${nextRoom.label} · ${nextRoom.hint}`;
+          run.bannerT = 2.1;
+          if (nextRoom.kind === "bodega") {
+            appendLog(run, "bodega_visit", `Visitó La Bodega del Pana (Piso ${run.region})`);
+          }
+        }
+      }
+    }
+  }
+
+  // Update visual pulse rings, particles, and floating callouts
+  run.rings.forEach((r) => (r.t += dt));
+  run.rings = run.rings.filter((r) => r.t < r.maxT);
+
+  run.particles.forEach((pt) => {
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.t += dt;
+  });
+  run.particles = run.particles.filter((pt) => pt.t < pt.max);
+
+  run.floatingTexts.forEach((ft) => {
+    ft.y -= 24 * dt;
+    ft.t += dt;
+  });
+  run.floatingTexts = run.floatingTexts.filter((ft) => ft.t < ft.maxT);
+}
+
+function myLenFallback(
+  mxLen: number,
+  fx: number,
+  fy: number,
+  _mx: number,
+  my: number
+): number {
+  return mxLen > 0.1 ? my : fy || (fx === 0 ? -1 : 0);
 }

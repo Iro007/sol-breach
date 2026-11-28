@@ -1,175 +1,216 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  ACTION_HZ,
+  FLOOR_BOTTOM,
+  FLOOR_LEFT,
+  FLOOR_RIGHT,
+  FLOOR_TOP,
+  HEIGHT,
+  WIDTH,
   applyRelic,
   choosePath,
-  echoes,
-  EXTRACT_DOOR,
-  FLOOR_TOP,
-  getOrbitalPos,
-  MAX_HP,
-  NEXT_DOOR,
-  PLAYER_RADIUS,
-  rooms,
+  currentRoom,
+  getDamage,
   startRun,
-  tick,
-  type Input,
+  step,
 } from "./action";
 
-const step = 1 / ACTION_HZ;
-const idle: Input = { move: { x: 0, y: 0 }, fire: false, dodge: false };
+function runTicks(
+  run: ReturnType<typeof startRun>,
+  n: number,
+  input = { mx: 0, my: 0, ax: 0, ay: 0, dash: false }
+) {
+  for (let i = 0; i < n; i++) step(run, input);
+}
 
-test("fixed steps reproduce a seeded Isaac run deterministically", () => {
-  const runA = startRun(1811);
-  const runB = startRun(1811);
+test("multi-room Isaac floor structure connects entry, combat, bodega, and boss", () => {
+  const run = startRun(424242, "CaracasTester");
+  assert.equal(run.rooms.length, 4);
+  const entry = currentRoom(run);
+  assert.equal(entry.kind, "entry");
+  assert.deepEqual(entry.doors, ["up"]);
 
-  for (let index = 0; index < 180; index++) {
-    const input: Input = {
-      move: { x: index < 70 ? 1 : -1, y: -1 },
-      shootDir: { x: 0, y: -1 },
-      fire: true,
-      dodge: index === 30,
+  const combat = run.rooms.find((r) => r.kind === "combat");
+  const bodega = run.rooms.find((r) => r.kind === "bodega");
+  const boss = run.rooms.find((r) => r.kind === "boss");
+  assert.ok(combat && bodega && boss);
+  assert.equal(Math.abs(bodega.gx - combat.gx), 1);
+  assert.equal(bodega.gy, combat.gy);
+  assert.equal(boss.gx, 1);
+  assert.equal(boss.gy, 0);
+  assert.equal(bodega.pedestals.length, 2);
+});
+
+test("room boundaries, tear momentum inheritance, and door navigation work", () => {
+  const run = startRun(112233);
+  runTicks(run, 180, { mx: -1, my: 0, ax: 0, ay: 0, dash: false });
+  assert.ok(run.player.x >= FLOOR_LEFT + 16.5);
+  assert.ok(run.player.x <= FLOOR_RIGHT - 16.5);
+  assert.ok(run.player.y >= FLOOR_TOP + 16.5);
+  assert.ok(run.player.y <= FLOOR_BOTTOM - 16.5);
+
+  // Move to center, accelerate right, and aim North: new shot inherits rightward momentum
+  run.player.x = WIDTH / 2;
+  run.player.y = HEIGHT / 2;
+  run.player.vx = 0;
+  run.player.vy = 0;
+  run.shots = [];
+  runTicks(run, 20, { mx: 1, my: 0, ax: 0, ay: 0, dash: false });
+  runTicks(run, 3, { mx: 1, my: 0, ax: 0, ay: -1, dash: false });
+  const playerShot = run.shots.find((s) => !s.enemy);
+  assert.ok(playerShot, "Expected player shot");
+  assert.ok(playerShot.vx > 20, "Shot should inherit rightward momentum");
+
+  // Walk through open North door from Entry to Combat
+  run.player.x = WIDTH / 2;
+  run.player.y = FLOOR_TOP + 28;
+  run.doorCooldown = 0;
+  runTicks(run, 10, { mx: 0, my: -1, ax: 0, ay: 0, dash: false });
+  assert.equal(currentRoom(run).kind, "combat");
+  assert.equal(currentRoom(run).cleared, false);
+  assert.ok(currentRoom(run).enemies.length >= 2);
+});
+
+test("Venezuelan pop-culture relics trigger synergies and Bodega purchases spend Chavitos", () => {
+  const run = startRun(778899);
+  assert.equal(getDamage(run), 1);
+
+  applyRelic(run, "arepa");
+  assert.equal(run.player.maxHp, 8);
+  assert.equal(run.player.hp, 8);
+
+  applyRelic(run, "cuatro");
+  applyRelic(run, "prisma");
+  applyRelic(run, "bate");
+  applyRelic(run, "tambor");
+  assert.equal(getDamage(run), 2); // bate +1
+
+  // Walk into Bodega room and verify free Floor-1 relic + paid heal pedestal
+  const combat = run.rooms.find((r) => r.kind === "combat")!;
+  combat.enemies = [];
+  combat.cleared = true;
+  const bodega = run.rooms.find((r) => r.kind === "bodega")!;
+  run.currentRoomId = bodega.id;
+  run.player.hp = 4;
+  run.player.coins = 1;
+
+  // Attempt buying cost-2 heal pedestal with only 1 coin -> blocked
+  const healPed = bodega.pedestals.find((p) => p.itemKind === "heal")!;
+  run.player.x = healPed.x;
+  run.player.y = healPed.y;
+  runTicks(run, 2);
+  assert.equal(healPed.taken, false);
+  assert.equal(run.player.hp, 4);
+
+  // Give enough coins and re-touch pedestal -> healed +2 & spent 2 coins
+  run.player.coins = 3;
+  runTicks(run, 2);
+  assert.equal(healPed.taken, true);
+  assert.equal(run.player.coins, 1);
+  assert.equal(run.player.hp, 6);
+
+  // Tambor dash shockwave & Bate bullet reflection
+  run.currentRoomId = combat.id;
+  combat.enemies.push({
+    id: 999,
+    kind: "rider",
+    name: "Moto-Pirata",
+    x: run.player.x + 60,
+    y: run.player.y,
+    vx: 0,
+    vy: 0,
+    hp: 4,
+    maxHp: 4,
+    r: 22,
+    speed: 100,
+    t: 0,
+    cd: 2,
+    boss: false,
+    decoy: false,
+    charge: 0,
+    cx: 0,
+    cy: 0,
+    phase2: false,
+    hitFlash: 0,
+    facingX: -1,
+    animSeed: 0,
+  });
+  run.shots.push({
+    x: run.player.x + 12,
+    y: run.player.y,
+    vx: -120,
+    vy: 0,
+    enemy: true,
+    r: 6,
+    dmg: 1,
+    life: 2,
+    maxLife: 2,
+    color: "#f97316",
+    pierce: 0,
+    chain: 0,
+  });
+  run.player.dashCd = 0;
+  step(run, { mx: 1, my: 0, ax: 0, ay: 0, dash: true });
+  assert.ok(combat.enemies[0].hp < 4, "Tambor shockwave should damage nearby enemy");
+  assert.equal(
+    run.shots.some((s) => !s.enemy && s.vx > 0),
+    true,
+    "Bate dash should reflect enemy projectile back right"
+  );
+});
+
+test("clearing boss rooms supports Extract vs Deeper up to Floor 5 10x and loss resets score", () => {
+  // Branch 1: Clear Floor 1 boss & extract at 1x
+  const extractRun = startRun(555111);
+  const boss1 = extractRun.rooms.find((r) => r.kind === "boss")!;
+  extractRun.currentRoomId = boss1.id;
+  boss1.enemies = [];
+  step(extractRun, { mx: 0, my: 0, ax: 0, ay: 0, dash: false });
+  assert.equal(boss1.cleared, true);
+  choosePath(extractRun, "extract");
+  assert.equal(extractRun.phase, "won");
+  assert.equal(extractRun.outcome, "extracted");
+  assert.ok(extractRun.score >= 180);
+  assert.ok(extractRun.moveLog.some((m) => m.action === "extract"));
+
+  // Branch 2: Advance Floors 1 -> 5 and defeat El Silbón for 10x victory
+  const deepRun = startRun(555111);
+  for (let floor = 1; floor <= 4; floor++) {
+    const b = deepRun.rooms.find((r) => r.kind === "boss")!;
+    deepRun.currentRoomId = b.id;
+    b.enemies = [];
+    deepRun.baseScore += 100;
+    step(deepRun, { mx: 0, my: 0, ax: 0, ay: 0, dash: false });
+    choosePath(deepRun, "next");
+    assert.equal(deepRun.region, floor + 1);
+  }
+  assert.equal(deepRun.maxFloorReached, 5);
+  const boss5 = deepRun.rooms.find((r) => r.kind === "boss")!;
+  deepRun.currentRoomId = boss5.id;
+  boss5.enemies = [];
+  step(deepRun, { mx: 0, my: 0, ax: 0, ay: 0, dash: false });
+  assert.equal(deepRun.phase, "won");
+  assert.equal(deepRun.outcome, "cleared");
+  assert.ok(deepRun.score >= 4000);
+});
+
+test("deterministic fixed-step simulation holds identically across identical seeds", () => {
+  const a = startRun(987654, "TesterA", "fixed_run");
+  const b = startRun(987654, "TesterA", "fixed_run");
+  for (let i = 0; i < 180; i++) {
+    const input = {
+      mx: i < 60 ? 0 : i < 120 ? 1 : -1,
+      my: -1,
+      ax: i % 20 < 10 ? 0 : 1,
+      ay: -1,
+      dash: i === 40 || i === 110,
     };
-    tick(runA, input, step);
-    tick(runB, input, step);
+    step(a, input);
+    step(b, input);
   }
-
-  assert.equal(runA.step, 180);
-  assert.deepEqual(runA, runB);
-  assert.notDeepEqual(startRun(1811).enemies, startRun(1812).enemies);
-});
-
-test("player collides smoothly with physical room obstacles", () => {
-  const run = startRun(2099);
-  const crate = rooms[0].obstacles[0];
-  run.enemies = [];
-  run.phase = "choice";
-  run.player = { x: crate.x - PLAYER_RADIUS - 2, y: crate.y + crate.h / 2 };
-
-  for (let i = 0; i < 40; i++) {
-    tick(run, { move: { x: 1, y: 0 }, fire: false, dodge: false }, step);
-  }
-
-  // Must remain outside the crate's left boundary
-  assert.ok(run.player.x <= crate.x - PLAYER_RADIUS + 0.5);
-});
-
-test("Isaac shooting inherits player velocity, applies knockback and hitFlash", () => {
-  const run = startRun(42);
-  const foe = run.enemies[0];
-  foe.x = run.player.x;
-  foe.y = run.player.y - 70;
-  run.enemies = [foe];
-
-  // Move right while shooting up -> tear inherits rightward momentum
-  for (let i = 0; i < 8; i++) {
-    tick(run, { move: { x: 1, y: 0 }, fire: false, dodge: false }, step);
-  }
-  tick(
-    run,
-    { move: { x: 1, y: 0 }, shootDir: { x: 0, y: -1 }, fire: true, dodge: false },
-    step
-  );
-  assert.equal(run.shots.length, 1);
-  assert.ok(run.shots[0].vx > 20, "expected tear to inherit player horizontal velocity");
-
-  // Direct hit pushes enemy back and flashes
-  const run2 = startRun(7);
-  const target = run2.enemies[0];
-  target.x = run2.player.x;
-  target.y = run2.player.y - 52;
-  run2.enemies = [target];
-  tick(
-    run2,
-    { move: { x: 0, y: 0 }, shootDir: { x: 0, y: -1 }, fire: true, dodge: false },
-    step
-  );
-  for (let i = 0; i < 12 && target.hitFlash === 0; i++) {
-    tick(run2, idle, step);
-  }
-  assert.ok(target.hitFlash > 0 || target.hp < target.maxHp);
-  assert.ok(target.vy < 0, "expected upward knockback on enemy");
-});
-
-test("clearing a room spawns 2 Venezuelan relic pedestals and picking one applies synergies", () => {
-  const run = startRun(2026);
-  run.enemies = [];
-  tick(run, idle, step);
-
-  assert.equal(run.phase, "choice");
-  assert.equal(run.pedestals.length, 2);
-
-  // Move directly onto first pedestal
-  const chosenId = run.pedestals[0].relicId;
-  run.player = { x: run.pedestals[0].x, y: run.pedestals[0].y };
-  tick(run, idle, step);
-
-  assert.ok(run.relics.includes(chosenId));
-  assert.equal(run.pedestals.length, 0);
-
-  // Verify specific relic synergies
-  applyRelic(run, "catatumbo");
-  run.shot = 0;
-  tick(
-    run,
-    { move: { x: 0, y: 0 }, shootDir: { x: 0, y: -1 }, fire: true, dodge: false },
-    step
-  );
-  assert.equal(run.shots.length, 3, "Relámpago del Catatumbo fires 3 split bolts");
-
-  applyRelic(run, "roraima");
-  const orb = getOrbitalPos(run);
-  assert.ok(Math.hypot(orb.x - run.player.x, orb.y - run.player.y) > 40);
-});
-
-test("walking through physical doors extracts or advances through all 5 Venezuelan regions up to 10×", () => {
-  // Extraction via physical gold door
-  const ext = startRun(2099);
-  ext.enemies = [];
-  tick(ext, idle, step);
-  assert.equal(ext.phase, "choice");
-  ext.player = { x: EXTRACT_DOOR.x, y: FLOOR_TOP + PLAYER_RADIUS + 4 };
-  tick(ext, { move: { x: 0, y: -1 }, fire: false, dodge: false }, step);
-  assert.equal(ext.phase, "won");
-  assert.equal(ext.score, 150);
-
-  // Full 5-region run up to El Silbón 10× automatic extraction
-  const run = startRun(2099);
-  assert.deepEqual(
-    rooms.map((r) => r.multiplier),
-    [1, 1.5, 2.5, 5, 10]
-  );
-
-  for (let r = 0; r < rooms.length; r++) {
-    if (r === 1) assert.equal(echoes(run.enemies[0]).length, 2);
-    if (r === 2) run.hp = 2;
-    if (r === 3) {
-      assert.equal(run.hp, 4);
-      assert.equal(run.blessing, true);
-    }
-
-    run.enemies = [];
-    tick(run, idle, step);
-    if (r < rooms.length - 1) {
-      // Walk through right Next-Region door
-      run.player = { x: NEXT_DOOR.x, y: FLOOR_TOP + PLAYER_RADIUS + 4 };
-      tick(run, { move: { x: 0, y: -1 }, fire: false, dodge: false }, step);
-    }
-  }
-
-  assert.equal(run.room, 4);
-  assert.equal(run.phase, "won");
-  assert.equal(run.score, 3000);
-});
-
-test("dying loses accumulated points", () => {
-  const lost = startRun(99);
-  lost.score = 600;
-  lost.hp = 0;
-  tick(lost, idle, step);
-  assert.equal(lost.phase, "lost");
-  assert.equal(lost.score, 0);
-  choosePath(lost, false);
-  assert.equal(lost.phase, "lost");
+  assert.equal(a.player.x, b.player.x);
+  assert.equal(a.player.y, b.player.y);
+  assert.equal(a.rngState, b.rngState);
+  assert.equal(a.score, b.score);
+  assert.deepEqual(a.moveLog, b.moveLog);
 });

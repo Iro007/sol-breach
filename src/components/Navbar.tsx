@@ -57,7 +57,7 @@ export function Navbar() {
           })}
         </nav>
 
-        {pathname !== "/play" && <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {connected && publicKey ? (
             <button
               onClick={disconnect}
@@ -84,9 +84,9 @@ export function Navbar() {
               <span>{connecting ? "Conectando…" : "Billetera"}</span>
             </button>
           )}
-        </div>}
+        </div>
       </div>
-      {pathname !== "/play" && error && (
+      {error && (
         <div className="border-t border-amber-500/30 bg-amber-500/10 px-4 py-1.5 text-center text-xs text-amber-200">
           {error}
         </div>
