@@ -55,3 +55,7 @@ create or replace view public.public_runs as
     created_at,
     updated_at
   from public.runs;
+
+grant usage on schema public to postgres, anon, authenticated, service_role;
+grant all privileges on table public.runs to postgres, service_role;
+grant select on table public.public_runs to anon, authenticated, service_role;

@@ -17,7 +17,7 @@ You are infiltrating a 5-floor Solana MEV Citadel on a 5x5 grid (`x` 0..4 left-t
 {
   "name": "SOL BREACH",
   "api": {
-    "baseUrl": "https://YOUR_VERCEL_DOMAIN.vercel.app",
+    "baseUrl": "https://sol-breach.vercel.app",
     "start": {
       "method": "POST",
       "path": "/api/byte/start",
@@ -103,7 +103,7 @@ You are infiltrating a 5-floor Solana MEV Citadel on a 5x5 grid (`x` 0..4 left-t
       { "id": "floor", "type": "reach", "path": "maxFloorReached", "label": "floor", "at": [2, 3, 5] },
       { "id": "score", "type": "reach", "path": "score", "label": "pts", "at": [500, 1500, 3000] }
     ],
-    "watchUrl": "https://YOUR_VERCEL_DOMAIN.vercel.app/watch/{{runId}}"
+    "watchUrl": "https://sol-breach.vercel.app/watch/{{runId}}"
   }
 }
 ```

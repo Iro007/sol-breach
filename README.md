@@ -1,7 +1,9 @@
 # SOL BREACH
 
 > **Push-your-luck tactical roguelike & Byte Arena AI-streamer game on Solana Devnet.**  
-> Built solo at the Caracas Build Station for the **Dev3pack Global Hackathon**.
+> Built solo at the Caracas Build Station for the **Dev3pack Global Hackathon**.  
+> **Live App:** https://sol-breach.vercel.app  
+> **Byte Hub & Simulator:** https://sol-breach.vercel.app/byte
 
 ## Targeted Hackathon Tracks
 - **Solana — Best App Overall** (`Anchor` Rust program + Devnet settlement)
