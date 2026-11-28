@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# Next.js
+.next/
+out/
+build/
+dist/
+next-env.d.ts
+
+# Env & local dev store
+.env
+.env*.local
+.dev-runs.json
+
+# Anchor / Rust
+target/
+.anchor/
+test-ledger/
+
+# Misc
+*.log
+.DS_Store
+Thumbs.db

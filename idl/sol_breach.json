@@ -1,0 +1,79 @@
+{
+  "address": "Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS",
+  "metadata": {
+    "name": "sol_breach",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "SOL BREACH - Push-your-luck tactical roguelike & Byte Arena program on Solana"
+  },
+  "instructions": [
+    {
+      "name": "initialize_arena",
+      "accounts": [
+        { "name": "arena_config", "writable": true, "signer": false },
+        { "name": "vault", "writable": false, "signer": false },
+        { "name": "authority", "writable": true, "signer": true },
+        { "name": "system_program", "writable": false, "signer": false }
+      ],
+      "args": [{ "name": "entry_fee_lamports", "type": "u64" }]
+    },
+    {
+      "name": "fund_vault",
+      "accounts": [
+        { "name": "arena_config", "writable": false, "signer": false },
+        { "name": "vault", "writable": true, "signer": false },
+        { "name": "funder", "writable": true, "signer": true },
+        { "name": "system_program", "writable": false, "signer": false }
+      ],
+      "args": [{ "name": "amount", "type": "u64" }]
+    },
+    {
+      "name": "start_run",
+      "accounts": [
+        { "name": "arena_config", "writable": false, "signer": false },
+        { "name": "run_record", "writable": true, "signer": false },
+        { "name": "vault", "writable": true, "signer": false },
+        { "name": "player", "writable": true, "signer": true },
+        { "name": "system_program", "writable": false, "signer": false }
+      ],
+      "args": [
+        { "name": "run_id_hash", "type": { "array": ["u8", 32] } },
+        { "name": "seed", "type": "u64" },
+        { "name": "callsign", "type": "string" },
+        { "name": "is_ai_agent", "type": "bool" },
+        { "name": "stake_wager", "type": "bool" }
+      ]
+    },
+    {
+      "name": "settle_run",
+      "accounts": [
+        { "name": "arena_config", "writable": true, "signer": false },
+        { "name": "run_record", "writable": true, "signer": false },
+        { "name": "vault", "writable": true, "signer": false },
+        { "name": "player", "writable": true, "signer": false },
+        { "name": "signer", "writable": false, "signer": true },
+        { "name": "system_program", "writable": false, "signer": false }
+      ],
+      "args": [
+        { "name": "run_id_hash", "type": { "array": ["u8", 32] } },
+        { "name": "outcome", "type": "u8" },
+        { "name": "floor_reached", "type": "u8" },
+        { "name": "final_score", "type": "u64" },
+        { "name": "turns_taken", "type": "u16" },
+        { "name": "moves_hash", "type": { "array": ["u8", 32] } }
+      ]
+    }
+  ],
+  "accounts": [
+    { "name": "ArenaConfig" },
+    { "name": "RunRecord" }
+  ],
+  "errors": [
+    { "code": 6000, "name": "CallsignTooLong", "msg": "Callsign must be 24 bytes or fewer." },
+    { "code": 6001, "name": "RunAlreadySettled", "msg": "Run has already been settled." },
+    { "code": 6002, "name": "InvalidOutcome", "msg": "Invalid outcome code (expected 1..=4)." },
+    { "code": 6003, "name": "InvalidFloor", "msg": "Invalid floor reached (expected 1..=5)." },
+    { "code": 6004, "name": "UnauthorizedSettler", "msg": "Signer is not authorized to settle this run." },
+    { "code": 6005, "name": "InvalidAmount", "msg": "Amount must be greater than zero." }
+  ]
+}
