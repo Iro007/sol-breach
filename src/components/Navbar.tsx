@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Cpu, Gamepad2, Radio, Shield, Wallet } from "lucide-react";
+import { Cpu, Gamepad2, Radio, Shield, Smartphone, Wallet } from "lucide-react";
 import { useSolanaWallet } from "./SolanaProvider";
 
 export function Navbar() {
@@ -14,6 +14,7 @@ export function Navbar() {
     { href: "/", label: "Arena", icon: Shield },
     { href: "/play", label: "Jugar", icon: Gamepad2 },
     { href: "/byte", label: "Byte Arena", icon: Radio },
+    { href: "/coco", label: "Coco App", icon: Smartphone },
   ];
 
   return (

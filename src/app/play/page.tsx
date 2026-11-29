@@ -39,6 +39,7 @@ import {
   getExplorerTxUrl,
   isCustomProgramConfigured,
 } from "@/lib/solana/program";
+import { isCocoWebView, loadCocoSession } from "@/lib/coco/client";
 import type { MoveLogEntry, RunStatus } from "@/lib/game/types";
 
 interface UiSnapshot {
@@ -128,6 +129,35 @@ export default function PlayPage() {
   const [txBusy, setTxBusy] = useState(false);
   const [txNotice, setTxNotice] = useState<string | null>(null);
   const [txError, setTxError] = useState<string | null>(null);
+  const [cocoMode, setCocoMode] = useState(false);
+  const [cocoAddress, setCocoAddress] = useState<string | null>(null);
+
+  useEffect(() => {
+    const hasParam =
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("coco") === "1";
+    const inBridge = isCocoWebView();
+    if (!hasParam && !inBridge) return;
+    setCocoMode(true);
+    if (!inBridge) return;
+
+    loadCocoSession()
+      .then((coco) => {
+        if (coco.address) setCocoAddress(coco.address);
+        const cocoName =
+          coco.user?.identity?.verifiedName ||
+          coco.user?.firstName ||
+          coco.user?.name;
+        if (cocoName) {
+          const clean = cocoName.trim().slice(0, 20);
+          if (clean.length >= 2) {
+            setCallsign(clean);
+            runRef.current.callsign = clean;
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const resetLocalRun = useCallback(
     (seed = makeFreshSeed(), customRunId = makeFreshRunId(), name = callsign) => {
@@ -214,7 +244,7 @@ export default function PlayPage() {
         body: JSON.stringify({
           callsign: snap.callsign,
           seed: snap.seed,
-          playerWallet: publicKey,
+          playerWallet: publicKey ?? cocoAddress,
           status,
           floor: snap.region,
           maxFloorReached: snap.maxFloorReached,
@@ -230,7 +260,7 @@ export default function PlayPage() {
       }
       setSavedToLeaderboard(true);
     },
-    [publicKey]
+    [cocoAddress, publicKey]
   );
 
   const handlePublishOrSettle = useCallback(async () => {
@@ -425,6 +455,14 @@ export default function PlayPage() {
           >
             ← Arena
           </Link>
+          {cocoMode && (
+            <Link
+              href="/coco"
+              className="rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
+            >
+              ← Coco App
+            </Link>
+          )}
           <div>
             <div className="flex items-center gap-2">
               <span className="rounded bg-amber-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
@@ -645,6 +683,12 @@ export default function PlayPage() {
                       className="rounded-xl border border-slate-700 bg-slate-950 px-4 py-2 text-xs font-semibold text-slate-200 hover:border-cyan-500/50"
                     >
                       Ver Leaderboard
+                    </Link>
+                    <Link
+                      href="/coco"
+                      className="rounded-xl border border-emerald-500/45 bg-emerald-500/15 px-4 py-2 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25"
+                    >
+                      Retar en Coco
                     </Link>
                   </div>
                 </div>

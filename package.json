@@ -7,17 +7,19 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "tsx --test src/lib/game/engine.test.ts src/lib/game/action.test.ts",
+    "test": "tsx --test src/lib/game/engine.test.ts src/lib/game/action.test.ts src/lib/coco/coco.test.ts",
     "test:byte": "tsx scripts/test-byte-api.ts"
   },
   "dependencies": {
+    "@cocowallet/miniapp-sdk": "^0.15.0",
     "@solana/web3.js": "^1.98.0",
     "@supabase/supabase-js": "^2.49.0",
     "bs58": "^6.0.0",
     "lucide-react": "^0.487.0",
     "next": "^15.3.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "viem": "^2.58.8"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.0.0",
