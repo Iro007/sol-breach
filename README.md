@@ -7,16 +7,18 @@
 
 ## Game modes
 
-- **Action (`/play`)** offers real-time combat in five illustrated arenas. Dodge the riders in Chacaíto, pick out La Sayona among her echoes, collect María Lionza's blessing in Sorte, escape Catatumbo lightning and take on El Silbón. Extract after a clear or risk your points for multipliers up to 10×. Move with WASD or arrows, fire with held click or Space, and dodge with Shift. On touch devices, use the controls below the arena.
-- **Tactical (`/tactical`)** uses a turn-based board, Byte's HTTP API, an embeddable spectator and a Solana Devnet receipt. Browser action runs are local. Both action camera modes currently render in Canvas.
+- **Action Dungeon (`/play`)**: Binding-of-Isaac-style 20-room run across 5 Venezuelan states (`1× → 1.5× → 2.5× → 5× → 10×`: Caracas/Chacaíto & Tuy, Niebla de La Sayona, Sorte & Barlovento, Relámpago del Catatumbo, Llano Adentro / El Silbón). Features 4 connected rooms per floor (`Entry`, `Combat`, **La Bodega del Pana**, `Boss`), 4-frame animated hero sprites (`public/art/runner-f0..f3.webp`), 12 Venezuelan cultural & folklore relics (`Bate de Béisbol LVBP`, `Tambor de Barlovento`, `Prisma Cinético`, `Máscara de Diablo de Yare`, `Arepa Reina Pepiada`, `Malta Bien Fría`, `Cuatro Llanero`, etc.), Chavito coin drops, push-your-luck North extraction doors, and optional Solana Devnet `start_run` / `settle_run` receipt settlement. Move with WASD, aim/fire with Arrow keys or mouse, and dodge with Shift (touch controls included).
+- **Tactical & Byte Arena (`/tactical`, `/byte`, `/watch/[runId]`)**: Turn-based 5×5 tactical board powering the Byte Arena HTTP agent contract (`GET /api/byte/manifest`, `/api/byte/*`), embeddable CSP spectator view, and Phantom/Solflare Devnet settlement.
+- **Coco Wallet Mini App (`/coco`)**: Built with `@cocowallet/miniapp-sdk` + Coco UI Kit (`#181818`, `#00AF71`, Poppins) featuring Polygon USDC payments with `requiredFunds` auto-swap, native contact picker challenges (`MiniApp.pickContact`), ERC-6492/1271 smart-account signature verification (`/api/coco/verify` via `viem`), push notifications opt-in, and develop catalog listing (`slug: sol-breach`).
 
-The hackathon update added original generated illustrations and sprites, distinct enemy attack patterns, a route with extraction decisions, a seeded fixed-step action loop, and confirmed transaction receipt validation for the tactical mode. Art ships with the project in `public/art`.
+The hackathon upgrade added multi-frame animated runner sprites, 100% Venezuelan illustrated props & enemies (`public/art`), seeded fixed-step dungeon simulation, and multi-channel persistence.
 
-## Targeted Hackathon Tracks
+## Targeted Hackathon Tracks & Verified Runs
 - **Solana — Best App Overall** (`Anchor` Rust program + Devnet settlement)
-- **Dev3pack Local Track — Venezuela**
-- **Byte — Best Solana Game** (HTTP JSON agent API + live `watchUrl` iframe spectator + `bets` + `result`)
-- **Supabase** (Persistent run state, optimistic turn locking, and real-time leaderboards)
+- **Dev3pack Local Track — Venezuela** (Caracas Build Station + Coco Wallet Superapp track)
+- **Byte — Best Solana Game** — Live AI match verified (`run_1b7ef225dd9d` / [`s_185eae09` Replay](https://app.bytearena.fun/replay/s_185eae09) · [Devnet TX](https://solscan.io/tx/5a32ViGYPWtAkS1NUAqMssdomZErKD6272UFCsJ7Qwp4sYHPtyxeBmscAiMJ7c5o8RepkVSfkpPqKm4231j9X5Xw?cluster=devnet))
+- **Supabase** — Persistent run state, optimistic turn locking, and live leaderboards at `/#partidas-byte`
+- **Coco Wallet Superapp Challenge** — `/coco` integrated via `@cocowallet/miniapp-sdk` & `@cocowallet/miniapp-mcp` (`id: sol-breach`)
 
 ---
 
