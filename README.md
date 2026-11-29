@@ -14,7 +14,7 @@
 The hackathon upgrade added multi-frame animated runner sprites, 100% Venezuelan illustrated props & enemies (`public/art`), seeded fixed-step dungeon simulation, and multi-channel persistence.
 
 ## Targeted Hackathon Tracks & Verified Runs
-- **Solana — Best App Overall** (`Anchor` Rust program + Devnet settlement)
+- **Solana — Best App Overall** (`Anchor` Rust program + Devnet settlement) — Live human run settled on-chain ([`run_dev_mx1aon4w`](https://sol-breach.vercel.app/watch/run_dev_mx1aon4w) · [`start_run`](https://explorer.solana.com/tx/2cXJVW5wotce8tCYJYmtBSWRQJsrSqj6w8nFtUccFBjKchScNmS1xwPFE4PVtr3obZ5MJHxosuMCPbgrZGBabVpK?cluster=devnet) · [`settle_run`](https://explorer.solana.com/tx/3GX9YoVfqhsJCKBCVWGAowqWYMExKoQwkkkPbqFAqsYpvqGhCsNxw5sXR14tPi9FcvFx6nTNjhHvQpeFc2DrFQB8?cluster=devnet))
 - **Dev3pack Local Track — Venezuela** (Caracas Build Station + Coco Wallet Superapp track)
 - **Byte — Best Solana Game** — Live AI match verified (`run_1b7ef225dd9d` / [`s_185eae09` Replay](https://app.bytearena.fun/replay/s_185eae09) · [Devnet TX](https://solscan.io/tx/5a32ViGYPWtAkS1NUAqMssdomZErKD6272UFCsJ7Qwp4sYHPtyxeBmscAiMJ7c5o8RepkVSfkpPqKm4231j9X5Xw?cluster=devnet))
 - **Supabase** — Persistent run state, optimistic turn locking, and live leaderboards at `/#partidas-byte`
@@ -28,6 +28,7 @@ The hackathon upgrade added multi-frame animated runner sprites, 100% Venezuelan
 - **Program ID (Devnet):** `D8SxqMCjXCdeQ7qZNqPZjeQNLk1XQEKSi7j1DDEJHS1A` ([Explorer](https://explorer.solana.com/address/D8SxqMCjXCdeQ7qZNqPZjeQNLk1XQEKSi7j1DDEJHS1A?cluster=devnet))
 - **Deploy TX:** `3pTrU4z46LDmQXf7rN2sh8BDDtu53ipdxMPf2TRqqEWzRrEUq8cXAUHmxDizxjdt96FF3psuQwoA5Ri6qMtVN8vg` ([Explorer](https://explorer.solana.com/tx/3pTrU4z46LDmQXf7rN2sh8BDDtu53ipdxMPf2TRqqEWzRrEUq8cXAUHmxDizxjdt96FF3psuQwoA5Ri6qMtVN8vg?cluster=devnet))
 - **Initialize Arena TX (`arenaConfig`: `B4NnzZMLbn6gwbxmVAkwgp8BXwyawRwVyne3NANuUdC1`):** `63csgr36bV9s9Pj35G2U4SPUT2hx86fVXwPw4ZASxTiyk9LumVCWPvM35W1CnGiCn2ToxzThA3117pETEaUqsiNR` ([Explorer](https://explorer.solana.com/tx/63csgr36bV9s9Pj35G2U4SPUT2hx86fVXwPw4ZASxTiyk9LumVCWPvM35W1CnGiCn2ToxzThA3117pETEaUqsiNR?cluster=devnet))
+- **Verified Human Run (`run_dev_mx1aon4w` · 180 pts):** [`start_run`](https://explorer.solana.com/tx/2cXJVW5wotce8tCYJYmtBSWRQJsrSqj6w8nFtUccFBjKchScNmS1xwPFE4PVtr3obZ5MJHxosuMCPbgrZGBabVpK?cluster=devnet) (`2cXJVW5w...`) · [`settle_run`](https://explorer.solana.com/tx/3GX9YoVfqhsJCKBCVWGAowqWYMExKoQwkkkPbqFAqsYpvqGhCsNxw5sXR14tPi9FcvFx6nTNjhHvQpeFc2DrFQB8?cluster=devnet) (`3GX9YoVf...`) · [Watch Replay](https://sol-breach.vercel.app/watch/run_dev_mx1aon4w)
 
 ---
 
