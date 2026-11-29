@@ -3,6 +3,7 @@
 > **A Venezuelan folklore action roguelike with a tactical arena for Byte and Solana Devnet.**
 > Built solo at the Caracas Build Station for the **Dev3pack Global Hackathon**.  
 > **Live App:** https://sol-breach.vercel.app  
+> **Demo Video:** https://youtu.be/0X_j1tWtWK4  
 > **Byte Hub & Simulator:** https://sol-breach.vercel.app/byte
 
 ## Game modes
