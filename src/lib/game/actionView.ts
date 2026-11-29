@@ -549,9 +549,9 @@ export function paint(
     ctx.textAlign = "center";
     ctx.font = "bold 12px ui-monospace, monospace";
     ctx.fillText(
-      "LA BODEGA DEL PANA · ACÉRCATE PARA COMPRAR",
+      "LA BODEGA DEL PANA · ACÉRCATE A LOS PEDESTALES PARA COMPRAR",
       WIDTH / 2,
-      FLOOR_TOP + 128
+      FLOOR_BOTTOM - 24
     );
     ctx.restore();
   }

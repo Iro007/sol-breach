@@ -500,9 +500,11 @@ export default function PlayPage() {
           <div className="relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 shadow-2xl">
             <canvas
               ref={canvasRef}
+              tabIndex={0}
               width={VIEW_WIDTH}
               height={VIEW_HEIGHT}
               onMouseDown={(e) => {
+                e.currentTarget.focus();
                 if (e.button === 2) {
                   dashQueuedRef.current = true;
                   return;
@@ -518,7 +520,7 @@ export default function PlayPage() {
                 mouseAimRef.current.active = false;
               }}
               onContextMenu={(e) => e.preventDefault()}
-              className="aspect-[860/520] w-full cursor-crosshair select-none touch-none"
+              className="aspect-[860/520] w-full cursor-crosshair select-none touch-none outline-none"
             />
 
             {/* Direct Quick-Choice Buttons when Boss is cleared (in addition to walking through North Doors!) */}
@@ -769,7 +771,17 @@ export default function PlayPage() {
 
             <input
               value={callsign}
-              onChange={(e) => setCallsign(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value;
+                setCallsign(next);
+                runRef.current.callsign = next.trim().slice(0, 20) || "ChamoRunner";
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.currentTarget.blur();
+                  canvasRef.current?.focus();
+                }
+              }}
               maxLength={20}
               placeholder="Tu alias (ej: CatireSOL)"
               className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white outline-none focus:border-cyan-400"
